@@ -28,7 +28,7 @@ function buildUrl(feedCat) {
   p.set('limit', String(cfg.perCategoryLimit));
   p.set('showOffline', '0');
   p.set('extendedDetails', '1');
-  p.set('imageSizes', '320x240,800x600');
+  p.set('imageSizes', '320x180,896x504');
   p.set('imageType', cfg.imageType);
   p.set('responseFormat', 'json');
   p.set('legacyRedirect', '1');

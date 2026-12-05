@@ -1,44 +1,51 @@
-# SuperPornVideo.com — site static de afiliere cam (AWE / LiveJasmin) pe Cloudflare Workers
+# SuperPornVideo.com — tube de videoclipuri cam + modele LIVE (AWE / LiveJasmin) pe Cloudflare Workers
 
-Generator de site **100 % static**: `build.js` citește feed-ul de modele AWE (A.W. Empire / LiveJasmin), scrie HTML în `public/`, iar Cloudflare **Workers Builds** (proiectul Git-conectat `superpornvideo-com`) îl construiește și îl publică cu `npx wrangler deploy`. Un hook de deploy, apelat de GitHub Actions la **30 de minute**, reconstruiește site-ul fără commit-uri noi.
+Generator de site **100 % static**: `build.js` citește (a) **videoclipurile și modelele importate** din site-urile tale `videoporncam.com` + `pornchatcentral.com` (`data/videos.json`, `data/models.json`) și (b) **feed-ul live AWE** (modele online acum), scrie HTML în `public/`, iar Cloudflare **Workers Builds** (`superpornvideo-com`) îl construiește și îl publică cu `npx wrangler deploy`. Un hook de deploy apelat de GitHub Actions la **30 de minute** reîmprospătează partea live.
 
-Repo public: [StudioBex/SuperPornVideo.com](https://github.com/StudioBex/SuperPornVideo.com). Worker: `superpornvideo-com`. Domeniu implicit: `superpornvideo.com`.
-
-Ce primești:
+Repo public: [StudioBex/SuperPornVideo.com](https://github.com/StudioBex/SuperPornVideo.com). Domeniu: `superpornvideo.com`. Look: UltimaTube (ca `crazywebcams.com`): container alb pe fundal gri, bară de meniu închisă, linkuri albastre `#1263c7`, Roboto, sidebar stânga (Categories + Popular Tags), carduri 16:9 cu durată, filtre, paginare, footer cu Partners / 2257 / Privacy, buton „Live Cams” în loc de Login/Join Free. Temă întunecată (`#181818`) cu `SITE_THEME=dark`.
 
 | Pagină | URL |
 |---|---|
-| Acasă (grilă de modele LIVE) | `/` |
-| Categorii (+ paginare) | `/women/`, `/men/`, `/couples/`, `/trans/`, `/lesbian/`, `/gay/`, `/mature/`, `/fetish/`, `/group/` |
-| Live acum / Top evaluate | `/live/`, `/top/` |
-| Taguri (generate automat din profilurile modelelor) | `/tags/`, `/tag/<tag>/` |
-| Director A–Z | `/models/` |
-| **Pagină de model** | `/models/<NumeModel>-<cuvânt>/` (ex. `/models/AriaVale-tonight/`) |
-| Căutare (în browser, fără server) | `/search/` + `search.json` |
-| Legale (șabloane, de completat) | `/2257/`, `/privacy/`, `/terms/`, `/dmca/` |
-| SEO | `sitemap.xml`, `robots.txt`, canonical, meta title/description, Open Graph, JSON-LD, etichetă RTA |
+| Acasă: live acum + Featured Videos + Newest Cam Girl Videos | `/` , `/page/N/` |
+| Filtre (pagini statice separate, fiindcă `?filter=` nu merge static) | `/longest/`, `/hd/` (+ `/best/`, `/most-viewed/` dacă datele au vizualizări/rating) și `…/page/N/` |
+| **Video** | `/<categorie>/<titlu-curat>/` |
+| Categorii / hub-uri | `/categories/`, `/category/<slug>/` (+ filtre și paginare) |
+| Taguri / hub-uri | `/tags/`, `/tag/<slug>/` |
+| **Modele** (videoclipuri + status live din feed) | `/cam-girls/`, `/cam-girls/<nume>/` |
+| Live | `/live/`, `/live/<categorie>/` (+ `live.json` pentru statusul din pagini de video/model) |
+| Căutare în browser | `/search/` + `search.json` |
+| Legale (șabloane) | `/content-removal/`, `/18-usc-2257/`, `/privacy-policy/`, `/terms/` |
+| SEO | `sitemap.xml` (cu `lastmod`), `robots.txt`, canonical, titluri/meta unice, JSON-LD `VideoObject` + `Person`/`ProfilePage` + `BreadcrumbList`, alt text descriptiv |
 
-Fiecare card și fiecare pagină de model are buton **„Watch live”** cu link de afiliere (`rel="nofollow sponsored noopener"`). Tema este dark, responsive, cu poartă de vârstă 18+ și footer 2257.
+## 0. De unde vin datele (importer)
+
+```bash
+node scripts/import-videoporncam.js            # crawl politicos (300 ms între cereri, 2 în paralel), cache în /workspace/videoporncam-cache
+AWE_VIDEO_KEY=… node scripts/import-videoporncam.js   # + îmbogățire din AWE Video API: durată, taguri, HD, țări în care clipul NU e disponibil
+node scripts/import-videoporncam.js --limit=50 --out=/tmp/test --no-models    # probă rapidă
+```
+
+Ce citește (ambele site-uri au același motor PHP): `/videos.php?p=N` (carduri: slug + thumbnail + titlu + model), `/video.php?slug=…` (player AWE: `contentHash` = ID-ul video AWE), `/` (roster modele) și `/models/<Nume>-<sufix>/` (taguri profil). Scrie `data/videos.json`, `data/models.json`, `data/import-report.json` (număr per sursă, duplicate eliminate, psid-urile găsite).
+
+**Deduplicare** (fiecare clip apare o singură dată): după ID-ul din thumbnail (primele 24 hex din ID-ul AWE) → după `contentHash` (ID-ul AWE complet) → după titlu normalizat + model.
+
+**Titluri/descrieri**: nimic nu se copiază din sursă. `src/seo.js` scrie titlul (≈50–60 caractere, numele modelului + temă + categorie), meta description (140–160), un text de 80–150 de cuvinte și alt text, alegând între mai multe șabloane după un hash stabil (acelaşi clip → același text la fiecare rebuild). Hub-urile de categorie/tag și paginile de model au intro propriu.
+
+**Link-uri**: toate link-urile de ieșire/embed se construiesc cu `psid=livejasminxxx` (`AWE_PSID` poate suprascrie). `scripts/verify.js` pică dacă găsește alt psid sau vreun link ImLive.
+
+**Player**: embed AWE (`atwmcd.com/embed/tbplyr/?...contentHash=<ID>`) încărcat în browser la apăsarea Play. URL-ul conține `accessKey`-ul video (public prin natura embed-ului) și se scrie într-un singur fișier `assets/player-cfg.js`, nu în fiecare pagină. Setează `AWE_VIDEO_KEY` la **Build variables** ca playerul să funcționeze.
+
+**Țări**: videoclipurile care nu sunt disponibile într-o țară (scanare cu IP-uri RO, RU, CO, UA, BY, KZ, PH, MD) primesc `data-ban` și sunt ascunse acolo (ca modelele live).
+
+**Indexare**: fără `SITE_INDEXABLE=1` la build, site-ul iese cu `noindex` și `robots.txt` `Disallow: /`. Pe producție această variabilă **trebuie** să rămână `1`, altfel un rebuild reintroduce noindex.
 
 ---
 
-## 1. Ce trebuie schimbat acum în Cloudflare
+## 1. Cloudflare (Workers Builds)
 
-Build-ul a eșuat la „Cloning repository” pentru că repo-ul era gol. După acest push, Cloudflare va putea clona `main`. **Trebuie să schimbi comanda de build** — altfel `npx wrangler deploy` rulează pe un `public/` gol.
+Worker: `superpornvideo-com`. Comanda de build este **`node build.js`**, deploy-ul **`npx wrangler deploy`**, branch de producție **`main`**, root `/`. `package.json` nu are dependențe (`build.js` rulează pe Node 18+; Workers Builds are implicit Node 24). Opțional: `SKIP_DEPENDENCY_INSTALL=true` ca să sari peste instalarea automată de pachete.
 
-În dashboard: **Workers & Pages → `superpornvideo-com` → Settings → Build**:
-
-| Setare | Valoare curentă (înainte de acest push) | Valoare corectă |
-|---|---|---|
-| **Build command** | None (gol) | **`node build.js`** (echivalent: `npm run build`) |
-| **Deploy command** | `npx wrangler deploy` | lasă neschimbat: **`npx wrangler deploy`** |
-| **Root directory** | `/` | lasă `/` |
-| **Production branch** | `main` | lasă `main` |
-| **Worker name** | `superpornvideo-com` | trebuie să coincidă cu `name` din `wrangler.jsonc` |
-
-Nu e nevoie de `npm install`: `package.json` nu are dependențe, iar `build.js` folosește doar Node 18+ (Workers Builds are implicit Node 24). Dacă vrei să sari peste instalarea automată de pachete, poți seta variabila de build `SKIP_DEPENDENCY_INSTALL` = `true`.
-
-După ce salvezi **Build command** = `node build.js`, poți da **Retry** pe build-ul eșuat sau aștepta un rebuild automat la push.
+Dacă schimbi aceste comenzi, `npx wrangler deploy` pe un `public/` gol publică un site gol.
 
 ### Variabile de build (Settings → Build → Build variables and secrets)
 
@@ -46,25 +53,30 @@ Acestea ajung în `process.env` **doar în timpul build-ului** (nu în runtime-u
 
 | Nume | Secret? | Obligatoriu | Descriere |
 |---|---|---|---|
-| `AWE_PSID` | da | da, pentru site-ul real | ID-ul tău de webmaster din awempire.com |
+| `AWE_PSID` | nu | nu | implicit **`livejasminxxx`** (folosit în feed, linkuri afiliere, CTA) |
 | `AWE_ACCESS_KEY` | da | da, pentru site-ul real | `accessKey` din dashboard-ul AWE (Model Feed) |
 | `AWE_FEED_URL` | da | nu | URL complet de feed, dacă vrei să suprascrii construcția automată (poate conține `{category}`) |
 | `SITE_DOMAIN` | nu | nu | implicit în cod: `superpornvideo.com` |
 | `SITE_NAME` | nu | nu | implicit în cod: `SuperPornVideo` |
-| `SITE_LANG` | nu | nu | `en` (implicit) sau `ro` |
+| `AWE_VIDEO_KEY` | da | da (player + îmbogățire) | `accessKey` Video Promotion API (embed player) |
+| `AWE_VIDEO_API` | nu | nu | `1` = adaugă la fiecare build și catalogul din AWE Video API (sursă suplimentară opțională) |
+| `SITE_INDEXABLE` | nu | **da, pe producție** | `1` ține site-ul `index,follow` și deschide `robots.txt`. Fără ea, un rebuild pune `noindex` |
+| `SITE_THEME` | nu | nu | `light` (implicit, ca în capturile crazywebcams) sau `dark` (`#181818`) |
+| `THUMB_BASE` | nu | nu | thumbnail-uri rehostate (ex. `https://thumbs.superpornvideo.com`): `/thumbs/videos/x.jpg` → `<base>/videos/x.jpg` |
+| `VIDEO_PAGE_SIZE`, `FILTER_PAGES`, `FILE_BUDGET`, `MIN_TAG_VIDEOS`, `MAX_TAG_PAGES` | nu | nu | reglaje pentru numărul de fișiere (vezi secțiunea limite) |
 | `CONTACT_EMAIL` | nu | nu | implicit `contact@<domeniu>` |
 | `AWE_CAMPAIGN_ID` | nu | nu | ID campanie AWE |
 | `AWE_PSPROGRAM` | nu | nu | `revs` (implicit), `pps` sau `cbrnd` |
 | `AWE_PSTOOL` | nu | nu | implicit `213_1` |
 | `AWE_SUBAFFID` | nu | nu | sub-affiliate id |
 
-**Fără `AWE_PSID` + `AWE_ACCESS_KEY`** (sau `AWE_FEED_URL`), `build.js` generează un site de **probă**: nume fictive, imagini SVG, banner roșu „PREVIEW BUILD”, `noindex` și `robots.txt` cu `Disallow: /`. E în regulă pentru primul deploy; adaugă cheile AWE când le ai și reconstruiește.
+Fără `data/videos.json` (și fără AWE_VIDEO_API) site-ul se construiește cu **24 de videoclipuri de probă** (banner „PREVIEW BUILD”, `noindex`). Fără `AWE_ACCESS_KEY` partea live lipsește (sau e de probă dacă și videoclipurile sunt de probă).
 
 > Important: pune cheile AWE la **Build variables and secrets**, nu la *Settings → Variables and Secrets* (alea sunt pentru runtime-ul Worker-ului; `build.js` nu le vede).
 
 ### Domeniu propriu
 
-Workers & Pages → `superpornvideo-com` → **Settings → Domains & Routes** (sau *Custom domains*) → adaugă `superpornvideo.com` (și `www` dacă vrei). Dacă domeniul e deja în Cloudflare, activarea e aproape automată. Dacă `SITE_DOMAIN` rămâne pe implicit, canonical și sitemap folosesc deja `https://superpornvideo.com`. Trimite `https://superpornvideo.com/sitemap.xml` în Google Search Console **doar după** ce ai cheile AWE (varianta de probă e `noindex`).
+Workers & Pages → `superpornvideo-com` → **Settings → Domains & Routes** (sau *Custom domains*) → adaugă `superpornvideo.com` (și `www` dacă vrei). Dacă domeniul e deja în Cloudflare, activarea e aproape automată. Dacă `SITE_DOMAIN` rămâne pe implicit, canonical și sitemap folosesc deja `https://superpornvideo.com`. După ce `SITE_INDEXABLE=1` e setat și build-ul de producție a ieșit indexabil, trimite `https://superpornvideo.com/sitemap.xml` în Google Search Console.
 
 ---
 
@@ -101,8 +113,8 @@ node build.js           # fără chei AWE → date de probă în public/
 node scripts/verify.js  # verifică link-uri, SEO, sitemap
 node scripts/serve.js   # http://localhost:8080
 
-# cu feed real:
-AWE_PSID=... AWE_ACCESS_KEY=... node build.js
+# catalog din data/videos.json + feed live real + site indexabil:
+AWE_ACCESS_KEY=... AWE_VIDEO_KEY=... SITE_INDEXABLE=1 node build.js
 ```
 
 `SITE_DOMAIN` și `SITE_NAME` au deja valorile `superpornvideo.com` / `SuperPornVideo` dacă nu le suprascrii.
@@ -124,18 +136,18 @@ Documentație oficială: *Model Feed Tool* (https://resource.awempire.com/partne
 Cerere (una pentru fiecare categorie `girl, boy, couple, transgender, lesbian, gay, mature, fetish, group`):
 
 ```
-GET https://pt.potawe.com/api/model/feed
+GET https://atwmcd.com/api/model/feed
     ?siteId=jasmin&psId=<AWE_PSID>&psTool=213_1&psProgram=revs&accessKey=<AWE_ACCESS_KEY>
     &category=<categorie>&limit=150&showOffline=0&extendedDetails=1
-    &imageSizes=320x240,800x600&imageType=erotic&responseFormat=json&legacyRedirect=1
+    &imageSizes=320x180,896x504&imageType=erotic&responseFormat=json&legacyRedirect=1
     [&campaignId=..][&subAffId=..]
 ```
 
 Răspuns așteptat: `{"status":"OK","errorCode":0,"data":{"models":[...]}}`.
 
 * Parametrii `category, limit, showOffline, extendedDetails, imageSizes, imageType, responseFormat, siteId, psId, psProgram, campaignId, subAffId` sunt **documentați** în PDF-ul oficial (host-ul vechi: `promo.awempire.com/xml/feed/index.php`).
-* `accessKey`, `psTool`, `legacyRedirect` și host-ul `pt.potawe.com/api/model/feed` provin din dashboard-ul/URL-urile actuale AWE (nu sunt în PDF). Dacă AWE îți dă în dashboard un URL diferit, pune-l în variabila secretă de build `AWE_FEED_URL` (poți folosi `{category}`).
-* Link-ul de afiliere: se folosește `chatRoomUrl` din feed. Dacă lipsește, se construiește linkul documentat: `https://ptosrd.com/?siteId=jasmin&categoryName=…&pageName=freechat&performerName=<ID>&prm[psid]=<PSID>&prm[pstool]=205_1&prm[psprogram]=revs`.
+* `accessKey`, `psTool`, `legacyRedirect` și host-ul `atwmcd.com/api/model/feed` provin din dashboard-ul/URL-urile actuale AWE (nu sunt în PDF). Dacă AWE îți dă în dashboard un URL diferit, pune-l în variabila secretă de build `AWE_FEED_URL` (poți folosi `{category}`).
+* Link-ul de afiliere: se folosește `chatRoomUrl` din feed (se scoate `lang=` dacă apare). Dacă lipsește, se construiește formatul din feed-ul real: `https://ctwmsg.com/?params[psid]=<PSID>&params[pstool]=213_1&params[psprogram]=revs&params[site]=jsm&categoryName=…&siteId=jsm&pageName=freechat&performerName=<ID>`.
 
 ### Țări interzise (obligatoriu la AWE)
 
@@ -149,23 +161,35 @@ Se omit modelele cu vârstă raportată < 18 sau cu cuvinte din lista de siguran
 
 ## 5. De făcut înainte de lansare
 
-1. Completează/verifică juridic `2257`, `privacy`, `terms`, `dmca` (text în `src/i18n.js`, secțiunea `legal`; ai marcajele `[PLACEHOLDER]`, `[COMPANY NAME]`).
+1. Completează/verifică juridic `2257`, `privacy`, `terms`, `dmca` (text în `src/legal.js`; ai marcajele `[PLACEHOLDER]`, `[COMPANY NAME]`).
 2. Pune email-ul real în `CONTACT_EMAIL`.
 3. Verifică în contul AWE regulile pentru webmasteri (țări interzise, conținut, hot-linking imagini).
 4. Pentru GDPR (trafic UE): dacă adaugi analytics/cookie-uri, adaugă și consimțământ.
+
+## 6. Limite Cloudflare și numărul de fișiere
+
+* Workers static assets: **20.000 fișiere / versiune pe planul Free** (100.000 pe plan plătit, Wrangler ≥ 4.34), **25 MiB / fișier**.
+* `build.js` estimează numărul de fișiere **înainte** de scriere și, dacă depășește `FILE_BUDGET` (19.000), reduce automat: paginile de filtre (`FILTER_PAGES` 3→2→1), paginile de taguri, paginile de modele cu puține clipuri. Afișează estimarea în log (`[build] file plan`). Cu catalogul actual (~3.100 videoclipuri) build-ul local a ieșit la **~10.400 fișiere**, sub limita de 20.000 de pe planul Free.
+* Thumbnail-urile **nu** sunt fișiere în Worker (link către `videoporncam.com/thumbs/…` sau AWE CDN). Dacă le muți (R2/CDN), setează `THUMB_BASE`; nu le pune în `public/` (ar adăuga 3.000+ fișiere și ~60 MB).
+* Paginile video nu conțin date/ore de build, deci la fiecare rebuild (30 min) se schimbă doar acasă, `/live/…`, paginile modelelor din feed și `live.json`; restul nu se re-încarcă.
 
 ## Structură
 
 ```
 build.js                      generatorul (citește process.env, inclusiv din Workers Builds)
 wrangler.jsonc                Worker static-assets: name, public/, 404-page, auto-trailing-slash
-src/config.js                 variabile de mediu (implicite: superpornvideo.com / SuperPornVideo)
-src/feed.js                   client feed AWE
-src/models.js                 normalizare, roster offline (dacă există), linkuri afiliere
-src/mock.js                   date de probă (doar fără chei)
-src/render.js                 șabloane HTML + SEO + JSON-LD
-src/i18n.js                   texte (en implicit, ro)
-src/assets/                   style.css, app.js (poartă 18+, geo-filtru, căutare)
-scripts/                      serve.js, verify.js, fake-feed.js
+src/config.js                 variabile de mediu (implicite: superpornvideo.com / SuperPornVideo / psid livejasminxxx)
+src/videos.js                 încărcare + normalizare + indexuri (categorii, taguri, modele, sortări, related)
+src/seo.js                    titluri, meta, texte, alt — originale, deterministe
+src/category-map.js           taguri → categoriile din sidebar
+src/awevideos.js              AWE Video API (build-time, opțional / pentru importer)
+src/feed.js, src/models.js    feed live AWE, linkuri afiliere
+src/mock*.js                  date de probă
+src/render.js                 șabloane HTML (layout UltimaTube) + JSON-LD
+src/legal.js                  texte legale (placeholder)
+src/assets/                   style.css, app.js, fonts/roboto-latin.woff2 (self-hosted)
+scripts/import-videoporncam.js  crawler/importer (videoporncam.com + pornchatcentral.com)
+scripts/serve.js, verify.js   previzualizare locală, verificări (SEO, psid, linkuri, sitemap/robots)
+data/                         videos.json, models.json, import-report.json (generate de importer)
 .github/workflows/rebuild.yml cron 30 min → POST Deploy Hook (sare dacă lipsește secretul)
 ```

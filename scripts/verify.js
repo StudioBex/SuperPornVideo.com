@@ -1,30 +1,60 @@
 #!/usr/bin/env node
 'use strict';
-// Sanity-checks the generated public/ folder: files exist, SEO tags present, internal links resolve, sitemap matches.
+// Sanity-checks the generated public/ folder: SEO tags, JSON-LD, unique titles, text lengths, internal links, affiliate psid, sitemap/robots.
 const fs = require('fs'), path = require('path');
 const root = path.resolve('public');
+const PSID = process.env.AWE_PSID || 'livejasminxxx';
 let fail = 0;
-const ok = (c, msg) => { if (!c) { fail++; console.error('FAIL: ' + msg); } };
+const ok = (c, msg) => { if (!c) { fail++; if (fail < 40) console.error('FAIL: ' + msg); } };
 const html = [];
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); e.isDirectory() ? walk(f) : f.endsWith('.html') && html.push(f); } })(root);
 const exists = (u) => { u = decodeURIComponent(u.split('#')[0].split('?')[0]); if (!u || u === '/') u = '/'; const f = path.join(root, u); return fs.existsSync(f) && (fs.statSync(f).isFile() || fs.existsSync(path.join(f, 'index.html'))); };
-let models = 0, links = 0;
+let nVideo = 0, nModel = 0, links = 0, noindexPages = 0;
+const titles = new Map(), metas = new Map(); const tl = [], ml = [], wl = [];
+const internalChecked = new Set();
 for (const f of html) {
   const s = fs.readFileSync(f, 'utf8'), rel = path.relative(root, f);
   if (rel === '404.html') continue;
-  ok(/<title>[^<]{10,}<\/title>/.test(s), rel + ' title');
-  ok(/<meta name="description" content="[^"]{20,}/.test(s), rel + ' description');
+  const t = (/<title>([^<]*)<\/title>/.exec(s) || [])[1] || '';
+  const d = (/<meta name="description" content="([^"]*)"/.exec(s) || [])[1] || '';
+  ok(t.length >= 10, rel + ' title'); ok(d.length >= 20, rel + ' description');
   ok(/<link rel="canonical" href="https:\/\/[^"]+">/.test(s), rel + ' canonical');
-  ok(/property="og:title"/.test(s) && /property="og:url"/.test(s), rel + ' open graph');
-  for (const m of s.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) { try { JSON.parse(m[1].replace(/\\u003c/g, '<')); } catch (e) { ok(false, rel + ' bad JSON-LD'); } }
-  ok(/application\/ld\+json/.test(s), rel + ' json-ld present');
-  for (const m of s.matchAll(/(?:href|src)="(\/[^"]*)"/g)) { links++; ok(exists(m[1]), rel + ' broken link ' + m[1]); }
-  if (/^models\/[^/]+\/index\.html$/.test(rel)) { models++; ok(/rel="nofollow sponsored noopener"/.test(s), rel + ' affiliate link'); ok(/ProfilePage/.test(s), rel + ' ProfilePage ld'); }
-  if (/class="card"/.test(s)) ok(/class="cta" href="https?:\/\/[^"]+" target="_blank" rel="nofollow sponsored/.test(s), rel + ' card affiliate link');
+  ok((s.match(/<h1[ >]/g) || []).length === 1 || /id="age-t"/.test(s) && (s.match(/<h1[ >]/g) || []).length === 1, rel + ' exactly one h1');
+  if (/<meta name="robots" content="noindex/.test(s)) noindexPages++;
+  const isVideo = /"@type":"VideoObject"/.test(s), isModel = /"@type":"ProfilePage"/.test(s);
+  if (isVideo) {
+    nVideo++;
+    ok(/"thumbnailUrl"/.test(s) && /"uploadDate"/.test(s) && (/"duration":"PT/.test(s) || /class="vmeta"><span>(?!<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99)/.test(s)), rel + ' VideoObject fields');
+    ok(/BreadcrumbList/.test(s), rel + ' breadcrumbs');
+    ok(/class="btn big live live-cta" href="https?:\/\/[^"]+" target="_blank" rel="nofollow sponsored/.test(s), rel + ' live CTA');
+    titles.set(t, (titles.get(t) || 0) + 1); metas.set(d, (metas.get(d) || 0) + 1); tl.push(t.length); ml.push(d.length);
+    const desc = (/<p class="desc">([^<]*)<\/p>/.exec(s) || [])[1]; if (desc) wl.push(desc.split(/\s+/).length);
+  }
+  if (isModel) { nModel++; ok(/"@type":"Person"/.test(s), rel + ' Person ld'); }
+  // outbound affiliate links must use our psid
+  for (const m of s.matchAll(/(?:href|src)="(https?:\/\/(?:ctwmsg\.com|ptosrd\.com|atwmcd\.com|pt\.ptawe\.com|imlive\.com)[^"]*)"/g)) {
+    const u = m[1].replace(/&amp;/g, '&');
+    ok(!/imlive\.com/.test(u), rel + ' ImLive link');
+    if (/psid/i.test(u)) { const p = (/psid(?:%5D|\])?=([^&]+)/i.exec(u) || [])[1]; ok(p === PSID, rel + ' wrong psid ' + p); } else if (!/embed/.test(u)) ok(false, rel + ' affiliate link without psid ' + u.slice(0, 80));
+  }
+  for (const m of s.matchAll(/href="(\/[^"#]*)"/g)) {
+    const u = m[1]; if (u.startsWith('//') || internalChecked.has(u)) continue; internalChecked.add(u); links++;
+    ok(exists(u), rel + ' broken internal link ' + u);
+  }
 }
+const dups = [...titles.entries()].filter(([, n]) => n > 1).length;
+ok(dups === 0, `${dups} duplicate video titles`);
+const mdups = [...metas.entries()].filter(([, n]) => n > 1).length;
+ok(mdups === 0, `${mdups} duplicate video meta descriptions`);
+const stat = (a) => a.length ? `min ${Math.min(...a)} / avg ${Math.round(a.reduce((x, y) => x + y, 0) / a.length)} / max ${Math.max(...a)}` : 'n/a';
 const sm = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
 const urls = [...sm.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 for (const u of urls) ok(exists(u), 'sitemap URL missing file ' + u);
-ok(fs.existsSync(path.join(root, 'robots.txt')), 'robots.txt');
-console.log(`checked ${html.length} html files, ${models} model pages, ${links} internal links, ${urls.length} sitemap urls -> ${fail ? fail + ' FAILURES' : 'ALL OK'}`);
+ok(/<lastmod>/.test(sm), 'sitemap lastmod');
+const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
+const pre = /Disallow: \/\s*$/m.test(robots);
+ok(pre === (noindexPages === html.length - 1), `robots.txt (${pre ? 'blocks all' : 'open'}) does not match meta robots (${noindexPages}/${html.length - 1} pages noindex)`);
+console.log(`checked ${html.length} html files: ${nVideo} video pages, ${nModel} model pages, ${links} distinct internal links, ${urls.length} sitemap urls; mode=${pre ? 'PREVIEW (noindex)' : 'INDEXABLE'}`);
+console.log(`video titles chars ${stat(tl)}; meta description chars ${stat(ml)}; on-page text words ${stat(wl)}; duplicate titles ${dups}, duplicate metas ${mdups}`);
+console.log(fail ? fail + ' FAILURES' : 'ALL OK');
 process.exit(fail ? 1 : 0);

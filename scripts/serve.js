@@ -2,7 +2,7 @@
 'use strict';
 // Tiny static server for local preview of public/  ->  http://localhost:8080
 const http = require('http'), fs = require('fs'), path = require('path');
-const root = path.resolve('public'), port = +process.env.PORT || 8080;
+const root = path.resolve(__dirname, '..', 'public'), port = +process.env.PORT || 8080;
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.txt': 'text/plain' };
 http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);

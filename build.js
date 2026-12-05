@@ -1,143 +1,244 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * Static site generator: AWE / LiveJasmin model feed  ->  public/  (deployed to Cloudflare Pages).
- * No dependencies; needs Node >= 18 (global fetch). Configuration: environment variables only, see README.md.
+ * Static site generator -> public/  (deployed by Cloudflare Workers static assets, build command: node build.js)
+ *   videos : AWE Video Promotion API (AWE_VIDEO_KEY) and/or data/videos/*.json (WordPress import) and/or sample data
+ *   live   : AWE model feed (AWE_ACCESS_KEY) or sample data
+ * No dependencies; Node >= 18. Configuration: environment variables only, see README.md.
  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const cfg = require('./src/config');
-const cats = require('./src/categories');
+const liveCats = require('./src/categories');
 const feed = require('./src/feed');
-const mock = require('./src/mock');
+const mockLive = require('./src/mock');
+const mockVideos = require('./src/mock-videos');
 const models = require('./src/models');
+const Vd = require('./src/videos');
+const seo = require('./src/seo');
+const aweVideos = require('./src/awevideos');
 const makeRenderer = require('./src/render');
-const getLang = require('./src/i18n');
 const { esc, slugify } = require('./src/util');
 
 const OUT = path.resolve(cfg.outDir);
-const t = getLang(cfg.lang);
-const written = [];                       // [urlPath, priority, changefreq]
+// profile tags are shown as text: drop anything that hints at minors / step-family / school roleplay
+const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|lolita|incest|daddy|petite girl|little/i;
+const written = [];                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
+let fileCount = 0;
 
 function write(rel, content) {
   const f = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, content);
+  fileCount++;
 }
-function page(urlPath, html, prio, freq, inSitemap = true) {
-  write(path.posix.join(urlPath, 'index.html'), html);
-  if (inSitemap) written.push([urlPath, prio, freq]);
-}
-function hashed(name, content) {
-  const h = crypto.createHash('sha1').update(content).digest('hex').slice(0, 10);
-  const ext = path.extname(name);
-  const file = `/assets/h/${path.basename(name, ext)}.${h}${ext}`;
-  write(file.slice(1), content);
-  return file;
-}
+function page(urlPath, html, prio, freq, lastmod) { write(path.posix.join(urlPath, 'index.html'), html); written.push([urlPath, lastmod || null, freq, prio]); }
+const pagesOf = (n, size) => Math.max(1, Math.ceil(n / size));
 
 async function main() {
   const t0 = Date.now();
-  console.log(`[build] ${cfg.mock ? 'MOCK/SAMPLE mode (no AWE credentials)' : 'LIVE feed mode'} | site="${cfg.siteName}" domain=${cfg.domain} lang=${t.code}`);
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
 
-  // ---- 1. data ----
-  let raw;
-  if (cfg.mock) raw = mock.make(OUT);
-  else {
-    try { raw = await feed.fetchAll(); }
-    catch (e) { console.error('[build] FEED ERROR: ' + e.message); console.error('[build] aborting so the previously deployed site stays untouched.'); process.exit(1); }
+  // ---- 1. videos ----
+  let raw = [];
+  const sources = [];
+  if (cfg.videoKey && cfg.videoApi) {
+    try { const r = await aweVideos.fetchAll(); raw.push(...r); sources.push(`AWE API (${r.length})`); }
+    catch (e) { console.error('[build] VIDEO API ERROR: ' + e.message); console.error('[build] aborting so the previously deployed site stays untouched.'); process.exit(1); }
   }
-  const all = models.build(raw, !cfg.mock);
+  const local = Vd.loadRaw();
+  if (local.length) { raw.push(...local); sources.push(`data/videos (${local.length})`); }
+  const sampleVideos = raw.length === 0;
+  if (sampleVideos) { raw = mockVideos.make(OUT); sources.push('SAMPLE videos'); }
+  const data = Vd.build(raw);
+  console.log(`[build] videos: ${data.videos.length} (${sources.join(' + ')}), ${data.cats.length} categories, ${data.tags.length} tags, sorts: ${data.sorts.join(',')}`);
+
+  // ---- 2. live models ----
+  const hasLiveCreds = !!(cfg.accessKey || cfg.feedUrl);
+  const liveMode = hasLiveCreds ? 'real' : sampleVideos ? 'sample' : 'off';
+  let all = [];
+  if (liveMode !== 'off') {
+    let rawLive;
+    if (liveMode === 'sample') rawLive = mockLive.make(OUT);
+    else {
+      try { rawLive = await feed.fetchAll(); }
+      catch (e) { console.error('[build] FEED ERROR: ' + e.message); console.error('[build] aborting so the previously deployed site stays untouched.'); process.exit(1); }
+    }
+    all = models.build(rawLive, liveMode === 'real');
+    if (liveMode === 'real' && all.length < cfg.minModels) { console.error(`[build] only ${all.length} live models (< MIN_MODELS=${cfg.minModels}); aborting.`); process.exit(1); }
+  }
   const online = all.filter((m) => m.online);
-  console.log(`[build] models: ${all.length} total, ${online.length} online (raw feed rows: ${raw.length})`);
-  if (!cfg.mock && all.length < cfg.minModels) { console.error(`[build] only ${all.length} models (< MIN_MODELS=${cfg.minModels}); aborting.`); process.exit(1); }
+  console.log(`[build] live: mode=${liveMode}, ${all.length} models, ${online.length} online`);
 
-  // ---- 2. indexes ----
-  const byCat = Object.fromEntries(cats.map((c) => [c.slug, all.filter((m) => m.catSlug === c.slug)]));
-  const tagMap = new Map();
-  for (const m of all) for (const name of m.tags) {
-    const s = slugify(name); if (!s) continue;
-    if (!tagMap.has(s)) tagMap.set(s, { slug: s, name, models: [] });
-    tagMap.get(s).models.push(m);
+  // ---- 3. people (video actors + live performers), tags, budget ----
+  const people = { byKey: new Map(), pages: [] };
+  const usedSlugs = new Set();
+  const getPerson = (key, name, slug) => {
+    let p = people.byKey.get(key);
+    if (!p) { p = { key, name, slug: '', slugWanted: slug, videos: [], live: null, page: false }; people.byKey.set(key, p); }
+    return p;
+  };
+  for (const v of data.videos) for (const a of v.actors) getPerson(a.key, a.name, a.slug).videos.push(v);
+  const liveByKey = new Map();
+  for (const m of all) { if (!m.key) continue; liveByKey.set(m.key, m); getPerson(m.key, m.id, models.personSlug(m.id)).live = m; }
+
+  const profiles = new Map(Vd.loadModels().map((m) => [m.key, m]));
+  for (const p of people.byKey.values()) { const pr = profiles.get(p.key); p.tags = pr && pr.tags ? pr.tags.filter((t) => t.length < 28 && !SENSITIVE.test(t)).slice(0, 8) : []; p.photo = pr && pr.photo ? Vd.thumbUrl(pr.photo) : ''; }
+  const V = data.videos.length;
+  const minTag = V < 500 ? 1 : cfg.minTagVideos;
+  const plan = { fp: cfg.filterPages, maxTags: cfg.maxTagPages, minActor: cfg.minActorVideos, liveOnly: cfg.maxLiveOnlyPages };
+  const selectTags = (pl) => data.tags.filter((t) => t.videos.length >= minTag).slice(0, pl.maxTags);
+  const personPages = (pl) => {
+    const out = []; let lo = 0;
+    const list = [...people.byKey.values()].sort((a, b) => (b.videos.length - a.videos.length) || ((b.live && b.live.online) - (a.live && a.live.online)) || a.name.localeCompare(b.name));
+    for (const p of list) {
+      if (p.videos.length && p.videos.length >= pl.minActor) out.push(p);
+      else if (p.live && !p.videos.length && lo < pl.liveOnly) { out.push(p); lo++; }
+      else if (p.live && p.videos.length) out.push(p);
+    }
+    return out;
+  };
+  const ps = cfg.videoPageSize, lps = cfg.livePageSize;
+  const nSort = data.sorts.length - 1;                       // sorts other than "latest"
+  function countFiles(pl) {
+    let n = V + 40 + 6;                                       // video pages + misc pages/assets
+    const arch = (cnt) => pagesOf(cnt, ps) + nSort * Math.min(pagesOf(cnt, ps), pl.fp);
+    n += arch(V) - 1;                                         // main archive (page 1 of latest is the home page, counted in misc)
+    for (const c of data.cats) n += arch(c.videos.length);
+    for (const t of selectTags(pl)) n += pagesOf(t.videos.length, ps);
+    for (const p of personPages(pl)) n += pagesOf(p.videos.length, ps);
+    if (liveMode !== 'off') n += pagesOf(all.length, lps) + liveCats.reduce((s, c) => s + pagesOf(all.filter((m) => m.catSlug === c.slug).length, lps), 0);
+    return n;
   }
-  const tagList = [...tagMap.values()].filter((g) => g.models.length >= cfg.minTagModels)
-    .sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name)).slice(0, cfg.maxTagPages);
-  const tagIndex = new Set(tagList.map((g) => g.slug));
+  const est0 = countFiles(plan);
+  const steps = [() => plan.fp > 2 && (plan.fp = 2), () => plan.fp > 1 && (plan.fp = 1), () => plan.maxTags > 400 && (plan.maxTags = 400), () => plan.minActor < 2 && (plan.minActor = 2),
+    () => plan.maxTags > 100 && (plan.maxTags = 100), () => plan.minActor < 3 && (plan.minActor = 3), () => plan.minActor < 5 && (plan.minActor = 5)];
+  let est = est0;
+  for (const s of steps) { if (est <= cfg.fileBudget) break; if (s()) est = countFiles(plan); }
+  console.log(`[build] file plan: ~${est0} files${est !== est0 ? ` -> trimmed to ~${est} (FILTER_PAGES=${plan.fp}, tags<=${plan.maxTags}, min videos per model page=${plan.minActor})` : ''} (budget ${cfg.fileBudget}; Workers Free limit 20000)`);
+  if (est > cfg.fileBudget) console.warn(`[build] WARNING: ~${est} files exceeds FILE_BUDGET=${cfg.fileBudget}. Raise VIDEO_PAGE_SIZE, lower MAX_TAG_PAGES or use a paid plan (100000 files).`);
 
-  // ---- 3. static assets ----
+  const tagPick = selectTags(plan);
+  const tagSet = new Set(tagPick.map((t) => t.slug));
+  for (const p of personPages(plan)) { p.page = true; }
+  for (const p of people.byKey.values()) {
+    if (!p.page) continue;
+    let s = p.slugWanted || models.personSlug(p.name), k = 1;
+    while (usedSlugs.has(s)) s = `${p.slugWanted || models.personSlug(p.name)}-${++k}`;
+    usedSlugs.add(s); p.slug = s; people.pages.push(p);
+  }
+  for (const m of all) { const p = people.byKey.get(m.key); m.url = p && p.page ? `/cam-girls/${p.slug}/` : m.aff; }
+  people.pages.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
+  // ---- 4. static assets ----
   const css = fs.readFileSync('src/assets/style.css', 'utf8');
   const js = fs.readFileSync('src/assets/app.js', 'utf8');
-  const assets = { css: hashed('style.css', css), js: hashed('app.js', js) };
-  write('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d8d"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#0d0c12"/><circle cx="32" cy="32" r="14" fill="url(#g)"/><circle cx="32" cy="32" r="22" fill="none" stroke="url(#g)" stroke-width="4"/></svg>`);
-  write('assets/ph.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="#1c1b26"/><circle cx="160" cy="105" r="34" fill="#2c2a3b"/><rect x="100" y="150" width="120" height="50" rx="25" fill="#2c2a3b"/></svg>`);
+  const assetVer = crypto.createHash('sha1').update(css + js).digest('hex').slice(0, 8);
+  write('assets/style.css', css); write('assets/app.js', js);
+  write('assets/fonts/roboto-latin.woff2', fs.readFileSync('src/assets/fonts/roboto-latin.woff2'));
+  write('assets/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#1263c7"/><path d="M24 17v30l25-15z" fill="#fff"/></svg>`);
+  write('assets/ph.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#2a2a2a"/><path d="M135 62v56l50-28z" fill="#444"/></svg>`);
+  const playerEnabled = !!cfg.videoKey;
+  if (playerEnabled) {
+    // The AWE player is a script URL that contains the access key (public by design: it is loaded by the visitor's browser).
+    // It lives in ONE small asset instead of in every page. {ID} = video id, {CONTAINER} = id of the container <div>.
+    const origin = new URL(cfg.videoBase).origin;
+    const q = new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: '{ID}', primaryColor: '#1263c7', labelColor: '#212121', c: '{CONTAINER}', disableOverlayClick: '0' });
+    write('assets/player-cfg.js', `window.SPV_PLAYER=${JSON.stringify(origin + '/embed/tbplyr/?' + q.toString().replace(/%7B(ID|CONTAINER)%7D/g, '{$1}'))};`);
+  }
 
-  // ---- 4. render ----
-  const ctx = { cfg, t, models: all, online, byCat, tagList, tagIndex, topTags: tagList, assets, sideL: '', sideR: '' };
+  // ---- 5. render ----
+  const imgOrigin = (() => { const v = data.videos.find((x) => /^https:\/\//.test(x.thumb)) || all.find((x) => /^https:\/\//.test(x.thumb)); try { return v ? new URL(v.thumb).origin : ''; } catch (e) { return ''; } })();
+  const liveGroups = liveCats.map((c) => ({ ...c, n: all.filter((m) => m.catSlug === c.slug).length })).filter((c) => c.n);
+  const flags = { noindex: sampleVideos || !cfg.indexable, sample: sampleVideos ? 'sample videos and placeholder images (set AWE_VIDEO_KEY to load the real catalogue).' : (liveMode === 'sample' ? 'sample live models.' : '') };
+  const top = (arr, n, ok) => { const c = new Map(); for (const x of arr) if (!ok || ok(x)) c.set(x, (c.get(x) || 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map((e) => e[0]); };
+  const ctx = {
+    importDate: (Vd.importDate() || '').slice(0, 10),
+    topTagsOf: (g, n) => top(g.videos.flatMap((v) => v.tags.map((t) => t.name)), n, (t) => t.toLowerCase() !== (g.name || '').toLowerCase()),
+    topModelsOf: (g, n) => top(g.videos.flatMap((v) => v.actors.map((a) => a.name)), n),
+    topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
+    catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
+    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups,
+    live: { enabled: liveMode !== 'off', models: all, online },
+    genericLive: models.genericLiveUrl(),
+    affiliate: (m) => models.affiliateUrl(m, true),
+    related: (v) => Vd.related(data, v, cfg.relatedCount),
+    otherLive: (key) => online.filter((m) => m.key !== key).slice(0, 8),
+  };
   const R = makeRenderer(ctx);
-  const sb = R.sidebars(); ctx.sideL = sb.L; ctx.sideR = sb.R;
-  const pagesOf = (n) => Math.max(1, Math.ceil(n / cfg.pageSize));
-  const crumb = (label, p) => [[t.breadcrumbHome, '/'], [label, p]];
+  const lastmodOf = (list) => { let t = 0; for (const v of list) if (v.dated && v.ts > t) t = v.ts; return t > 86400000 ? new Date(t).toISOString().slice(0, 10) : (ctx.importDate || new Date().toISOString().slice(0, 10)); };
 
-  page('/', R.home(), '1.0', 'hourly');
+  // generic: paginated archive with optional sort tabs
+  function archives(o) {
+    const members = o.members;                 // Set of ids or null (all)
+    for (const sort of data.sorts) {
+      const full = members ? data.sorted[sort].filter((v) => members.has(v.id)) : data.sorted[sort];
+      const pages = pagesOf(full.length, ps);
+      const maxP = o.tabs ? (sort === 'latest' ? pages : Math.min(pages, plan.fp)) : (sort === 'latest' ? pages : 0);
+      for (let p = 1; p <= maxP; p++) {
+        if (o.skipFirst && sort === 'latest' && p === 1) continue;
+        const list = full.slice((p - 1) * ps, p * ps);
+        const h1 = o.h1(sort);
+        page(R.archiveUrl(o.base, sort, p), R.archive({ ...o, intro: o.introFor && sort === 'latest' ? o.introFor(p) : (o.introFor && p === 1 ? o.introFor(1) : ''), h1, sort, page: p, pages: maxP, list, tabs: o.tabs }), sort === 'latest' && p === 1 ? '0.8' : '0.4', 'daily', lastmodOf(list));
+      }
+    }
+  }
 
-  // category pages (+ pagination)
-  for (const c of cats) {
-    const list = byCat[c.slug]; if (!list.length) continue;
-    const label = R.catLabel(c), txt = t.cat(label), base = `/${c.slug}/`;
-    const nOn = list.filter((m) => m.online).length;
-    for (let p = 1; p <= pagesOf(list.length); p++) {
-      page(p === 1 ? base : `${base}page/${p}/`, R.listPage({ path: base, models: list, page: p, pages: pagesOf(list.length), title: txt.title(cfg.siteName), desc: txt.desc(cfg.siteName, nOn), h1: txt.h1,
-        sub: `${nOn} ${t.modelsOnline}`, seoH2: txt.seoH2, seo: txt.seo(cfg.siteName), tab: 'home', cat: c.slug, crumbItems: crumb(label, base) }), '0.9', 'hourly');
-    }
+  // home (+ main archive)
+  const latest = data.sorted.latest, homePages = pagesOf(V, ps);
+  const liveStrip = online.slice(0, 8);
+  page('/', R.home(latest.slice(0, ps), 'latest', 1, homePages, liveStrip, Vd.featured(data, cfg.featuredCount)), '1.0', 'hourly');
+  archives({ base: '/', tabs: true, members: null, skipFirst: true, h1: (s) => (s === 'latest' ? 'Newest Cam Girl Videos' : `${Vd.SORT_LABEL[s]} Cam Girl Videos`), titleBase: 'Free Cam Girl Videos', desc: 'Free cam girl videos and recorded private cams.', cur: 'home', crumbs: [['Home', '/']] });
+  // sorts for page 1 of non-latest tabs are generated by archives(); latest page>1 too
+
+  // categories
+  for (const c of data.cats) {
+    const members = new Set(c.videos.map((v) => v.id));
+    archives({ base: `/category/${c.slug}/`, tabs: true, members, h1: (s) => `${c.name} Cam Girl Videos`, titleBase: `${c.name} Cam Girl Videos`, introFor: (pg) => (pg === 1 ? seo.categoryText(c, ctx) : ''), desc: seo.categoryMeta(c), cur: 'categories', catSlug: c.slug, crumbs: [['Home', '/'], ['Categories', '/categories/'], [c.name, `/category/${c.slug}/`]] });
   }
-  // live + top
-  const liveSet = [
-    ['/live/', online, t.livePage, 'live', t.nav.live],
-    ['/top/', [...all].filter((m) => m.rating).sort((a, b) => b.rating - a.rating || b.online - a.online).slice(0, 240), t.topPage, 'top', t.nav.top],
-  ];
-  for (const [base, list, L, tab, label] of liveSet) {
-    for (let p = 1; p <= pagesOf(list.length); p++) {
-      page(p === 1 ? base : `${base}page/${p}/`, R.listPage({ path: base, models: list, page: p, pages: pagesOf(list.length), title: L.title(cfg.siteName), desc: L.desc, h1: L.h1, sub: L.desc, tab, crumbItems: crumb(label, base) }), '0.9', 'hourly');
-    }
+  // tags (newest only)
+  for (const t of tagPick) {
+    archives({ base: `/tag/${t.slug}/`, tabs: false, members: new Set(t.videos.map((v) => v.id)), h1: () => `${t.name} Cam Videos`, titleBase: `${t.name} Cam Videos`, introFor: (pg) => (pg === 1 ? seo.tagText(t, ctx) : ''), desc: seo.tagMeta(t), cur: 'tags', crumbs: [['Home', '/'], ['Tags', '/tags/'], [t.name, `/tag/${t.slug}/`]] });
   }
-  // tags
-  page('/tags/', R.tagsIndex(), '0.7', 'daily');
-  for (const g of tagList) {
-    const txt = t.tag(g.name), base = `/tag/${g.slug}/`;
-    const list = [...g.models].sort(models.compare);
-    for (let p = 1; p <= pagesOf(list.length); p++) {
-      page(p === 1 ? base : `${base}page/${p}/`, R.listPage({ path: base, models: list, page: p, pages: pagesOf(list.length), title: txt.title(cfg.siteName), desc: txt.desc(cfg.siteName, list.length), h1: txt.h1,
-        seoH2: txt.seoH2, seo: txt.seo(cfg.siteName), tab: 'tags', crumbItems: [[t.breadcrumbHome, '/'], [t.nav.tags, '/tags/'], [g.name, base]] }), '0.6', 'daily');
-    }
+  // video pages
+  for (const v of data.videos) page(v.url, R.videoPage(v), '0.6', 'monthly', lastmodOf([v]));
+  // people
+  for (const p of people.pages) {
+    const pages = pagesOf(p.videos.length, ps);
+    for (let n = 1; n <= pages; n++) page(n === 1 ? `/cam-girls/${p.slug}/` : `/cam-girls/${p.slug}/page/${n}/`, R.modelPage(p, p.videos.slice((n - 1) * ps, n * ps), n, pages), p.live && p.live.online ? '0.7' : '0.5', p.live ? 'hourly' : 'weekly', lastmodOf(p.videos));
   }
-  // directory, search, legal
-  page('/models/', R.allIndex(), '0.7', 'daily');
-  page('/search/', R.searchPage(), '0', 'never', false);
-  page('/2257/', R.legal('c2257', '/2257/'), '0.1', 'yearly');
-  page('/privacy/', R.legal('privacy', '/privacy/'), '0.1', 'yearly');
-  page('/terms/', R.legal('terms', '/terms/'), '0.1', 'yearly');
-  page('/dmca/', R.legal('dmca', '/dmca/'), '0.1', 'yearly');
+  page('/categories/', R.categoriesPage(), '0.7', 'weekly');
+  page('/tags/', R.tagsPage(), '0.6', 'weekly');
+  page('/cam-girls/', R.girlsPage(), '0.7', 'daily');
+  // live
+  if (liveMode !== 'off') {
+    const sets = [['/live/', 'Live Cam Girls Online Now', all]].concat(liveGroups.map((c) => [`/live/${c.slug}/`, `Live ${c.en} Cams`, all.filter((m) => m.catSlug === c.slug)]));
+    for (const [base, h1, list] of sets) {
+      const pages = pagesOf(list.length, lps);
+      for (let n = 1; n <= pages; n++) page(n === 1 ? base : `${base}page/${n}/`, R.livePage(base, h1, list.slice((n - 1) * lps, n * lps), n, pages), '0.8', 'hourly');
+    }
+    write('live.json', JSON.stringify({ t: new Date().toISOString(), m: Object.fromEntries(online.map((m) => [m.key, [m.free ? 1 : 2, m.banned.join(','), m.thumb, m.aff]])) }));
+  }
+  for (const s of ['content-removal', '18-usc-2257', 'privacy-policy', 'terms']) page(`/${s}/`, R.legal(s), '0.1', 'yearly');
+  page('/search/', R.searchPage(), '0.1', 'monthly'); written.pop();   // not in sitemap
   write('404.html', R.notFound());
-  // model pages: /models/<ModelName>-<tag>/index.html
-  for (const m of all) page(m.url, R.modelPage(m), m.online ? '0.7' : '0.5', 'hourly');
 
-  // client-side search index: [name, url, thumb, online, bannedCountries]
-  write('search.json', JSON.stringify(all.map((m) => [m.id, m.url, m.thumb || '/assets/ph.svg', m.online ? 1 : 0, m.banned.join(',')])));
+  // search index: [name, url, thumb, bannedCountries, kind(v|p), online]
+  const idx = data.videos.map((v) => [v.title, v.url, v.thumb, v.bans.join(','), 'v', 0]);
+  for (const p of people.pages) idx.push([p.name, `/cam-girls/${p.slug}/`, (p.live && p.live.thumb) || (p.videos[0] && p.videos[0].thumb) || '', p.live ? p.live.banned.join(',') : '', 'p', p.live && p.live.online ? 1 : 0]);
+  write('search.json', JSON.stringify(idx));
 
-  // ---- 5. sitemap / robots / headers ----
-  const now = new Date().toISOString();
+  // ---- 6. sitemap / robots / headers ----
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    written.map(([u, pr, fq]) => `<url><loc>${esc(cfg.origin + u)}</loc><lastmod>${now}</lastmod><changefreq>${fq}</changefreq><priority>${pr}</priority></url>`).join('\n') + `\n</urlset>\n`);
-  write('robots.txt', cfg.mock
-    ? `# SAMPLE BUILD - not indexable\nUser-agent: *\nDisallow: /\n`
-    : `User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: ${cfg.origin}/sitemap.xml\n`);
-  write('_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/assets/h/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+    written.map(([u, lm, fq, pr]) => `<url><loc>${esc(cfg.origin + u)}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}<changefreq>${fq}</changefreq><priority>${pr}</priority></url>`).join('\n') + `\n</urlset>\n`);
+  write('robots.txt', flags.noindex ? `# SAMPLE BUILD - not indexable\nUser-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: ${cfg.origin}/sitemap.xml\n`);
+  write('_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/live.json\n  Cache-Control: public, max-age=300\n`);
+  if (written.length > 45000) console.warn('[build] WARNING: sitemap has more than 45000 URLs (limit 50000) - split it');
 
   const files = (function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); })(OUT);
-  console.log(`[build] done in ${((Date.now() - t0) / 1000).toFixed(1)}s: ${written.length} sitemap URLs, ${all.length} model pages, ${tagList.length} tag pages, ${files} files -> ${cfg.outDir}/`);
+  console.log(`[build] done in ${((Date.now() - t0) / 1000).toFixed(1)}s: ${data.videos.length} videos, ${people.pages.length} model pages, ${tagPick.length} tag pages, ${written.length} sitemap URLs, ${files} files in ${cfg.outDir}/ (estimate was ${est})`);
 }
 
 main().catch((e) => { console.error('[build] FAILED:', e); process.exit(1); });

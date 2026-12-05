@@ -47,12 +47,12 @@ const P = [
 function svg(id, label) {
   const h = hash(id) % 360, h2 = (h + 55) % 360;
   const ini = id.replace(/([a-z])([A-Z])/g, '$1 $2').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},60%,26%)"/><stop offset="1" stop-color="hsl(${h2},65%,12%)"/></linearGradient></defs>
-<rect width="640" height="480" fill="url(#g)"/>
-<circle cx="480" cy="110" r="150" fill="hsla(${h2},90%,60%,.12)"/><circle cx="130" cy="420" r="190" fill="hsla(${h},90%,60%,.10)"/>
-<text x="320" y="285" text-anchor="middle" font-family="Arial,sans-serif" font-size="150" font-weight="700" fill="rgba(255,255,255,.85)">${ini}</text>
-<text x="18" y="460" font-family="Arial,sans-serif" font-size="22" letter-spacing="3" fill="rgba(255,255,255,.55)">${label}</text></svg>`;
+<rect width="640" height="360" fill="url(#g)"/>
+<circle cx="480" cy="110" r="150" fill="hsla(${h2},90%,60%,.12)"/><circle cx="130" cy="330" r="170" fill="hsla(${h},90%,60%,.10)"/>
+<text x="320" y="225" text-anchor="middle" font-family="Arial,sans-serif" font-size="120" font-weight="700" fill="rgba(255,255,255,.85)">${ini}</text>
+<text x="18" y="342" font-family="Arial,sans-serif" font-size="18" letter-spacing="3" fill="rgba(255,255,255,.55)">${label}</text></svg>`;
 }
 
 function make(outDir) {
@@ -64,8 +64,8 @@ function make(outDir) {
     return {
       performerId: id, status, ethnicity, category, country, bannedCountries: banned,
       roomTopic: '',
-      // intentionally no chatRoomUrl: exercises the built-in affiliate-link fallback (psid=YOUR_PSID placeholder)
-      profilePictureUrl: { size320x240: url, size800x600: url },
+      // intentionally no chatRoomUrl: exercises the built-in affiliate-link fallback (uses the default psid)
+      profilePictureUrl: { size320x180: url, size896x504: url },
       details: {
         modelRating: String(rating), chargeAmount: (1.2 + (i % 5) * 0.4).toFixed(2), streamQuality: String(7 + (i % 3)),
         about: { biography: 'SAMPLE TEXT - this is placeholder biography text used for the preview build only.', turnsOn: 'Good conversation.', turnsOff: 'Rudeness.' },
