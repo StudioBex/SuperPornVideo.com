@@ -76,7 +76,8 @@ module.exports = function makeRenderer(ctx) {
 
   function aside(curCat) {
     const cats = data.cats.map((c) => `<li${c.slug === curCat ? ' class="cur"' : ''}><a href="/category/${c.slug}/">${esc(c.name)}</a></li>`).join('');
-    const tags = data.tags.slice(0, 30).map((t) => (ctx.tagSet.has(t.slug) ? `<li><a href="/tag/${t.slug}/">${esc(t.name)}</a></li>` : '')).join('');
+    const popular = (ctx.popularTags && ctx.popularTags.length ? ctx.popularTags : data.tags).slice(0, 30);
+    const tags = popular.map((t) => (ctx.tagSet.has(t.slug) ? `<li><a href="/tag/${t.slug}/">${esc(t.name)}</a></li>` : '')).join('');
     return `<aside class="archive-aside"><h3>Categories</h3><ul>${cats}</ul><hr><h3>Popular Tags</h3><ul>${tags}</ul><a class="all" href="/tags/">All tags &gt;</a></aside>`;
   }
 
@@ -131,12 +132,12 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
   function archive(o) {
     const url = (n) => archiveUrl(o.base, o.sort, n);
     const sorts = data.sorts;
-    const title = withBrand((o.titleBase || o.h1) + (o.sort !== 'latest' ? ` - ${V.SORT_LABEL[o.sort]}` : '') + (o.page > 1 ? ` - Page ${o.page}` : ''));
+    const title = o.title && o.page === 1 && o.sort === 'latest' ? o.title : withBrand((o.titleBase || o.h1) + (o.sort !== 'latest' ? ` - ${V.SORT_LABEL[o.sort]}` : '') + (o.page > 1 ? ` - Page ${o.page}` : ''));
     const cr = crumbs(o.crumbs);
     const prev = o.page > 1 ? `<link rel="prev" href="${abs(url(o.page - 1))}">` : '';
     const next = o.page < o.pages ? `<link rel="next" href="${abs(url(o.page + 1))}">` : '';
     const body = `${cr.html}${o.top || ''}<h1 class="${o.h1c || 't'}">${esc(o.h1)}</h1>${o.intro ? `<p class="lead">${esc(o.intro)}</p>` : ''}${o.tabs ? filterTabs(o.base, o.sort, sorts) : ''}${videoGrid(o.list)}${pager(url, o.page, o.pages)}${o.after || ''}`;
-    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld], prevNext: prev + next, noindex: o.sort !== 'latest' || o.page > 1 ? false : false });
+    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld], prevNext: prev + next, noindex: !!(o.noindex || (o.sort !== 'latest' && false)) });
   }
 
   function home(pageList, sort, page, pages, liveStrip, featured) {

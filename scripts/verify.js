@@ -46,6 +46,24 @@ for (const f of html) {
     ok(exists(u), rel + ' broken internal link ' + u);
   }
 }
+
+const hubWords = [];
+for (const f of html) {
+  const rel = path.relative(root, f).replace(/\\/g, '/');
+  if (!/^tag\/[^/]+\/index\.html$/.test(rel)) continue;
+  const s = fs.readFileSync(f, 'utf8');
+  const noindex = /<meta name="robots" content="noindex/.test(s);
+  const lead = (/<p class="lead">([^<]*)<\/p>/.exec(s) || [])[1] || '';
+  const wc = lead.trim() ? lead.trim().split(/\s+/).length : 0;
+  const t = (/<title>([^<]*)<\/title>/.exec(s) || [])[1] || '';
+  const d = (/<meta name="description" content="([^"]*)"/.exec(s) || [])[1] || '';
+  if (!noindex) {
+    ok(wc >= 120 && wc <= 200, rel + ' hub intro words ' + wc + ' (want 120-200)');
+    hubWords.push(wc);
+  }
+  ok(t.length >= 20, rel + ' hub title');
+  ok(d.length >= 50 && d.length <= 170, rel + ' hub meta length ' + d.length);
+}
 const dups = [...titles.entries()].filter(([, n]) => n > 1).length;
 ok(dups === 0, `${dups} duplicate video titles`);
 const mdups = [...metas.entries()].filter(([, n]) => n > 1).length;
@@ -67,6 +85,6 @@ const pre = /Disallow: \/\s*$/m.test(robots);
 ok(pre === (noindexPages === html.length - 1), `robots.txt (${pre ? 'blocks all' : 'open'}) does not match meta robots (${noindexPages}/${html.length - 1} pages noindex)`);
 console.log(`model pages with FAQ+modifier title: ${nModelFull}`);
 console.log(`checked ${html.length} html files: ${nVideo} video pages, ${nModel} model pages, ${links} distinct internal links, ${urls.length} sitemap urls; mode=${pre ? 'PREVIEW (noindex)' : 'INDEXABLE'}`);
-console.log(`video titles chars ${stat(tl)}; meta description chars ${stat(ml)}; on-page text words ${stat(wl)}; duplicate titles ${dups}, duplicate metas ${mdups}`);
+console.log(`video titles chars ${stat(tl)}; meta description chars ${stat(ml)}; on-page text words ${stat(wl)}; hub intros ${stat(hubWords)}; duplicate titles ${dups}, duplicate metas ${mdups}`);
 console.log(fail ? fail + ' FAILURES' : 'ALL OK');
 process.exit(fail ? 1 : 0);

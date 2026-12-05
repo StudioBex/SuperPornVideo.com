@@ -36,6 +36,7 @@ function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } ca
 // data/videos.json (+ data/models.json) come from scripts/import-videoporncam.js; data/videos/*.json from scripts/import-wxr.js
 function loadModels() { const j = readJson(path.join(path.dirname(cfg.videosDir), 'models.json')); return Array.isArray(j) ? j : []; }
 function importDate() { const j = readJson(path.join(path.dirname(cfg.videosDir), 'import-report.json')); return j && j.finishedAt ? j.finishedAt : ''; }
+function loadJson(name) { return readJson(path.join(path.dirname(cfg.videosDir), name)); }
 function loadRaw() {
   const out = [];
   const main = readJson(path.join(path.dirname(cfg.videosDir), 'videos.json'));
@@ -43,6 +44,12 @@ function loadRaw() {
   for (const f of files(cfg.videosDir)) {
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
     out.push(...(Array.isArray(j) ? j : (j.videos || [])));
+  }
+  // canonical tags from the central D1 tagger (data/video-tags-extra.json), merged by AWE id
+  const extra = loadJson('video-tags-extra.json') || {};
+  for (const v of out) {
+    const add = extra[v.id] || extra[String(v.id)];
+    if (add && add.length) v.tags = [...new Set([...(v.tags || []), ...add])];
   }
   return out;
 }

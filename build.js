@@ -42,7 +42,7 @@ const pagesOf = (n, size) => Math.max(1, Math.ceil(n / size));
 
 async function main() {
   const t0 = Date.now();
-  fs.rmSync(OUT, { recursive: true, force: true });
+fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
 
   // ---- 1. videos ----
@@ -57,7 +57,12 @@ async function main() {
   const sampleVideos = raw.length === 0;
   if (sampleVideos) { raw = mockVideos.make(OUT); sources.push('SAMPLE videos'); }
   const data = Vd.build(raw);
-  console.log(`[build] videos: ${data.videos.length} (${sources.join(' + ')}), ${data.cats.length} categories, ${data.tags.length} tags, sorts: ${data.sorts.join(',')}`);
+  const hubFile = path.join(__dirname, 'data', 'tag-hubs.json');
+  const hubPack = fs.existsSync(hubFile) ? JSON.parse(fs.readFileSync(hubFile, 'utf8')) : { hubs: [] };
+  const hubs = Array.isArray(hubPack.hubs) ? hubPack.hubs : [];
+  const hubBySlug = new Map(hubs.map((h) => [h.slug, h]));
+  const modelExtra = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'model-tags-extra.json'), 'utf8')) || {}; } catch (e) { return {}; } })();
+  console.log(`[build] videos: ${data.videos.length} (${sources.join(' + ')}), ${data.cats.length} categories, ${data.tags.length} tags, ${hubs.length} researched hubs, sorts: ${data.sorts.join(',')}`);
 
   // ---- 2. live models ----
   const hasLiveCreds = !!(cfg.accessKey || cfg.feedUrl);
@@ -95,11 +100,45 @@ async function main() {
   for (const m of all) { const p = people.byKey.get(m.key); if (p && !p.prof) { const pr = profiles.fromLive(m); if (pr) { p.prof = pr; fromLiveN++; } } }
   console.log(`[build] profiles from data/models-all.json: ${profs.length} (${profs.filter((x) => x.rich).length} with feed data) + ${fromLiveN} live models not in the DB yet`);
   const profiles0 = new Map(Vd.loadModels().map((m) => [m.key, m]));
-  for (const p of people.byKey.values()) { const pr = profiles0.get(p.key); p.tags = pr && pr.tags ? pr.tags.filter((t) => t.length < 28 && !SENSITIVE.test(t)).slice(0, 8) : []; p.photo = pr && pr.photo ? Vd.thumbUrl(pr.photo) : ''; }
+  for (const p of people.byKey.values()) { const pr = profiles0.get(p.key); p.tags = pr && pr.tags ? pr.tags.filter((t) => t.length < 28 && !SENSITIVE.test(t)).slice(0, 8) : []; p.photo = pr && pr.photo ? Vd.thumbUrl(pr.photo) : '';
+    const extra = modelExtra[p.key] || modelExtra[String(p.key).toLowerCase()] || [];
+    if (extra.length) p.tags = [...new Set([...(p.tags || []), ...extra.filter((t) => t.length < 40 && !SENSITIVE.test(t))])];
+  }
   const V = data.videos.length;
   const minTag = V < 500 ? 1 : cfg.minTagVideos;
   const plan = { fp: cfg.filterPages, maxTags: cfg.maxTagPages, minActor: cfg.minActorVideos, liveOnly: cfg.maxLiveOnlyPages, profBio: false, profMax: Infinity };
-  const selectTags = (pl) => data.tags.filter((t) => t.videos.length >= minTag).slice(0, pl.maxTags);
+  const HUB_MIN = 5;  // indexable hub: at least 5 videos+models; thinner hubs are noindex and yield if the file budget is tight
+  function tagItems(t) { return t.videos.length + ((t.models && t.models.length) || 0); }
+  function decorate(t) {
+    const h = hubBySlug.get(t.slug);
+    if (h) { t.score = h.score; t.related = h.related || []; }
+    else { t.score = t.score || 0; t.related = t.related || []; }
+    return t;
+  }
+  const prettyName = (h) => {
+    const n = String((h && h.name) || h.slug || '');
+    if (/^(milf|joi|asmr|pov|bbc|bbw|hd)$/i.test(n)) return n.toUpperCase();
+    return n.replace(/-/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  };
+  const selectTags = (pl) => {
+    // only researched rule hubs (not every raw AWE tag)
+    const bySlug = new Map(data.tags.map((t) => [t.slug, decorate(t)]));
+    const picked = [];
+    for (const h of hubs) {
+      let t = bySlug.get(h.slug);
+      if (!t) t = { name: prettyName(h), slug: h.slug, videos: [], models: [], hubOnly: true };
+      else t.name = prettyName(h);
+      t.score = h.score; t.related = h.related || []; t.hubModels = h.models || 0;
+      const items = t.videos.length + t.hubModels;
+      if (items < 1) continue;
+      t.thin = items < HUB_MIN;
+      picked.push(t);
+    }
+    picked.sort((a, b) => (b.score || 0) - (a.score || 0) || tagItems(a) - tagItems(b) || a.slug.localeCompare(b.slug));
+    const indexable = picked.filter((t) => !t.thin).slice(0, pl.maxTags);
+    const room = Math.max(0, pl.maxTags - indexable.length);
+    return indexable.concat(picked.filter((t) => t.thin).slice(0, room));
+  };
   const personPages = (pl) => {
     const out = []; let lo = 0;
     const list = [...people.byKey.values()].sort((a, b) => (b.videos.length - a.videos.length) || ((b.live && b.live.online) - (a.live && a.live.online)) || a.name.localeCompare(b.name));
@@ -145,6 +184,28 @@ async function main() {
   }
   for (const m of all) { const p = people.byKey.get(m.key); m.url = p && p.page ? `/cam-girls/${p.slug}/` : m.aff; }
   people.pages.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
+  // attach model pages to tag hubs (for the models block and the 5-item threshold)
+  const tagNameOf = new Map(data.tags.map((t) => [t.slug, t.name]));
+  for (const t of tagPick) tagNameOf.set(t.slug, t.name);
+  const modelsByTag = new Map();
+  const addModelTag = (p, slug) => { if (!slug || !p.page) return; if (!modelsByTag.has(slug)) modelsByTag.set(slug, []); const a = modelsByTag.get(slug); if (!a.includes(p)) a.push(p); };
+  for (const p of people.pages) {
+    for (const v of p.videos) for (const t of v.tags) addModelTag(p, t.slug);
+    for (const name of (p.tags || [])) addModelTag(p, slugify(name));
+  }
+  for (const t of tagPick) {
+    t.models = (modelsByTag.get(t.slug) || []).sort((a, b) => b.videos.length - a.videos.length || a.name.localeCompare(b.name));
+    const h = hubBySlug.get(t.slug);
+    if (h) { t.score = h.score; t.related = h.related || []; }
+    t.thin = (t.videos.length + t.models.length) < 5;
+  }
+  // drop empty thin leftovers; keep indexable hubs and thin hubs that still have at least one item
+  const kept = tagPick.filter((t) => t.videos.length + t.models.length >= 1 || (t.hubModels || 0) >= 1);
+  tagPick.length = 0; tagPick.push(...kept);
+  tagSet.clear(); for (const t of tagPick) tagSet.add(t.slug);
+  const popularTags = [...tagPick].filter((t) => !t.thin).sort((a, b) => (b.score || 0) - (a.score || 0) || b.videos.length - a.videos.length);
+
 
   // A-Z listing + related models (stable, no randomness: a rebuild never reshuffles)
   const LPAGE = 200;
@@ -199,7 +260,7 @@ async function main() {
     topModelsOf: (g, n) => top(g.videos.flatMap((v) => v.actors.map((a) => a.name)), n),
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
     catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
-    letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify,
+    letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify, popularTags,
     cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages, gallery: gallery.load(),
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
@@ -221,7 +282,7 @@ async function main() {
         if (o.skipFirst && sort === 'latest' && p === 1) continue;
         const list = full.slice((p - 1) * ps, p * ps);
         const h1 = o.h1(sort);
-        page(R.archiveUrl(o.base, sort, p), R.archive({ ...o, intro: o.introFor && sort === 'latest' ? o.introFor(p) : (o.introFor && p === 1 ? o.introFor(1) : ''), h1, sort, page: p, pages: maxP, list, tabs: o.tabs }), sort === 'latest' && p === 1 ? '0.8' : '0.4', 'daily', lastmodOf(list));
+        page(R.archiveUrl(o.base, sort, p), R.archive({ ...o, intro: o.introFor && sort === 'latest' ? o.introFor(p) : (o.introFor && p === 1 ? o.introFor(1) : ''), h1, sort, page: p, pages: maxP, list, tabs: o.tabs, after: (sort === 'latest' && p === 1) ? o.after : '' }), sort === 'latest' && p === 1 ? '0.8' : '0.4', 'daily', lastmodOf(list));
       }
     }
   }
@@ -240,7 +301,28 @@ async function main() {
   }
   // tags (newest only)
   for (const t of tagPick) {
-    archives({ base: `/tag/${t.slug}/`, tabs: false, members: new Set(t.videos.map((v) => v.id)), h1: () => `${t.name} Cam Videos`, titleBase: `${t.name} Cam Videos`, introFor: (pg) => (pg === 1 ? seo.tagText(t, ctx) : ''), desc: seo.tagMeta(t), cur: 'tags', crumbs: [['Home', '/'], ['Tags', '/tags/'], [t.name, `/tag/${t.slug}/`]] });
+    const rel = (t.related || []).filter((r) => tagSet.has(r.slug)).slice(0, 8);
+    const relHtml = rel.length ? `<h2 class="widget-title">Related tags</h2><div class="chips">${rel.map((r) => `<a href="/tag/${r.slug}/">${esc(r.name)}</a>`).join('')}</div>` : '';
+    const mods = (t.models || []).slice(0, 24);
+    const modHtml = mods.length ? `<h2 class="widget-title">${esc(t.name)} Cam Models (${t.models.length})</h2><div class="grid">${mods.map((p) => {
+      const m = p.live, pr = p.prof;
+      const thumb = (m && m.thumb) || (pr && pr.thumb) || p.photo || (p.videos[0] && p.videos[0].thumb) || '/assets/ph.svg';
+      const online = !!(m && m.online);
+      return `<article class="thumb-block"><a class="post-thumbnail" href="/cam-girls/${p.slug}/"><img src="${esc(thumb)}" alt="${esc(p.name)} ${esc(t.name)} cam model" width="320" height="180" loading="lazy" decoding="async"><span class="badge${online ? '' : ' off'}">${online ? 'LIVE' : 'PROFILE'}</span></a><header class="entry-header"><span class="title"><a href="/cam-girls/${p.slug}/">${esc(p.name)}</a></span></header></article>`;
+    }).join('')}</div>` : '';
+    archives({
+      base: `/tag/${t.slug}/`, tabs: false,
+      members: new Set(t.videos.map((v) => v.id)),
+      h1: () => `${t.name} Cam Videos`,
+      titleBase: `${t.name} Cam Videos`,
+      title: seo.tagTitle(t) + (seo.tagTitle(t).includes(cfg.siteName) ? '' : ' | ' + cfg.siteName),
+      introFor: (pg) => (pg === 1 ? seo.tagText(t, ctx) : ''),
+      desc: seo.tagMeta(t),
+      noindex: !!t.thin,
+      after: (t.videos.length || mods.length) ? (modHtml + relHtml) : relHtml,
+      cur: 'tags',
+      crumbs: [['Home', '/'], ['Tags', '/tags/'], [t.name, `/tag/${t.slug}/`]],
+    });
   }
   // video pages
   for (const v of data.videos) page(v.url, R.videoPage(v), '0.6', 'monthly', lastmodOf([v]));

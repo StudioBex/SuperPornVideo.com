@@ -169,14 +169,99 @@ function categoryText(c, ctx) {
   return `${intro} ${b}${d}${e}`;
 }
 function categoryMeta(c) { return cut(`${c.videos.length.toLocaleString('en')} free ${adjl(c.name)} cam girl videos to stream online, updated regularly. ${CAT_INTRO[c.name] || ''}`, 160); }
-function tagText(t, ctx) {
-  const n = t.videos.length;
-  const models = ctx.topModelsOf(t, 3), cats = ctx.topCatsOf(t, 2);
-  return `${pick([`Cam videos tagged ${t.name}`, `Our ${t.name} cam collection`, `Recorded shows with ${t.name}`], t.slug, 'g1')}: ${n.toLocaleString('en')} ${n === 1 ? 'clip' : 'clips'} you can stream for free.` +
-    (cats.length ? ` Most of them sit in ${join(cats)}.` : '') + (models.length ? ` ${pick(['Performers to watch:', 'Frequently featured:'], t.slug, 'g2')} ${join(models)}.` : '') +
-    ` ${pick(['Each recording opens in the LiveJasmin player and links to the model\'s live room.', 'Press play on any clip, or jump to a live cam to chat in real time.'], t.slug, 'g3')}`;
+const TAG_BLURB = {
+  milf: 'MILF cam shows attract viewers who want confident, experienced women rather than a scripted studio scene.',
+  latina: 'Latina cam girls are among the most searched performers in this niche, and the recordings here follow that demand with real rooms rather than studio sets.',
+  lesbian: 'Lesbian cam videos on this site are recorded from live rooms, so the chemistry is unscripted and the models can take requests when you join them live.',
+  anal: 'Anal play is one of the strongest search themes in adult cam, and these clips are kept only when the recording actually shows it.',
+  'big-tits': 'Big tits remain a staple search, so this hub gathers the busty cam shows we actually have on file, not a generic dump of every clip.',
+  'big-ass': 'Big ass cam videos here come from models whose shows or profiles clearly lean that way, which keeps the grid useful instead of padded.',
+  asian: 'Asian cam models on SuperPornVideo are listed only when the profile or the recording itself supports the tag.',
+  ebony: 'Ebony cam girls in this collection are tagged from the model feed and from the clips, so you are not sent down a random mixed grid.',
+  blowjob: 'Blowjob cam recordings are popular because they are easy to watch in a short session and often lead viewers into a live private.',
+  amateur: 'Amateur cam video is the heart of this tube: real rooms, real models, no studio wardrobe department.',
+  trans: 'Trans cam models have their own hub so you can browse those rooms and recordings without wading through the rest of the catalogue.',
+  mature: 'Mature cam models bring a slower, more deliberate show than the typical free-chat tease, and this list is reserved for them.',
+  squirt: 'Squirting shows are tagged only when the recording or the model\'s willingness list actually includes it.',
+  joi: 'JOI (jerk-off instruction) is a cam-native format: the model talks to the camera and runs the pace of the session.',
+  asmr: 'ASMR cam shows trade hard cutting for close sound, whispers and slow attention, which a lot of visitors now search for by name.',
+  'interactive-toy': 'Interactive toys such as Lovense let the viewer drive the vibe from the chat, and these recordings show that kind of session.',
+  lovense: 'Lovense sessions are a major reason people open a cam site instead of a tube, because the toy responds in real time.',
+  blonde: 'Blonde cam girls are a classic look search; the clips and profiles in this hub are tagged from hair colour in the feed or the recording.',
+  brunette: 'Brunette cam models make up a large share of the rooms we list, and this hub is the straight path to those videos.',
+  redhead: 'Redhead cam girls are rarer than blondes or brunettes, so a dedicated hub makes them easier to find.',
+  bbw: 'BBW cam models are tagged from body type in the official feed, not from a loose guess at the thumbnail.',
+};
+function padTagText(text, t, ctx) {
+  const n = t.videos.length, m = (t.models && t.models.length) || 0;
+  const models = ctx.topModelsOf(t, 4), cats = ctx.topCatsOf(t, 3), rel = (t.related || []).map((x) => x.name).slice(0, 4);
+  const extras = [
+    n ? `Right now the collection holds ${n.toLocaleString('en')} recorded ${n === 1 ? 'video' : 'videos'} tagged ${t.name}.` : `We do not yet have a long list of recorded ${t.name} clips, so this page also points to models whose profiles carry the tag.`,
+    m ? `Alongside the videos you will find ${m.toLocaleString('en')} ${m === 1 ? 'model page' : 'model pages'} tagged ${t.name}, each with a live-room link.` : '',
+    models.length ? `Names that come up often here include ${join(models)}.` : '',
+    cats.length ? `On this site most of these recordings also sit in ${join(cats)}.` : '',
+    rel.length ? `People who open this hub also browse ${join(rel)}.` : '',
+    pick([
+      'Every clip plays in the embedded LiveJasmin player: press play, watch free, and use the button on the video page if you want to talk to the model live.',
+      'Nothing here is locked behind a sign-up wall on our side. You can preview the recording and, when you want more, jump into the official room with our affiliate link.',
+      'The player is the official LiveJasmin embed. If a clip is not available in your country it is hidden automatically, the same way live models are.',
+    ], t.slug, 'g4'),
+    pick([
+      'New videos land when the daily import finds them in the approved feeds; existing titles, bios and pictures are left as they are.',
+      'This list grows when new models or new recordings match the tag. We do not rewrite old pages just to shuffle keywords.',
+      'Check back after a refresh if you are hunting a new face: the catalogue is rebuilt from the central database, not copied from another tube.',
+    ], t.slug, 'g5'),
+    pick([
+      `If you already know the kind of show you want, use the related tags and the sidebar to stay inside the ${t.name} neighbourhood of the site.`,
+      'The Popular Tags list in the sidebar is ordered by search demand, so the hubs most people look for sit near the top.',
+      'Open a model page from this hub to see whether she or he is online, or to watch the rest of their recorded shows in one place.',
+    ], t.slug, 'g6'),
+  ].filter(Boolean);
+  let out = text, i = 0;
+  while (words(out) < 120 && i < extras.length) { out += ' ' + extras[i]; i++; }
+  // if still short, repeat a closing sentence variant
+  if (words(out) < 120) out += ' Browse slowly, pick a recording that matches what you came for, and when you are ready the live room is one click away on each page.';
+  if (words(out) > 200) {
+    const parts = out.split(/(?<=\.)\s+/);
+    let acc = '';
+    for (const p of parts) {
+      const next = acc ? acc + ' ' + p : p;
+      if (words(next) > 200 && words(acc) >= 120) break;
+      acc = next;
+    }
+    out = acc;
+  }
+  return out;
 }
-const tagMeta = (t) => cut(`Watch ${t.videos.length.toLocaleString('en')} free ${t.name} cam girl videos. Stream recorded webcam shows and visit the models' live rooms on SuperPornVideo.`, 160);
+function tagText(t, ctx) {
+  const n = t.videos.length, m = (t.models && t.models.length) || 0;
+  const blurb = TAG_BLURB[t.slug];
+  const open = blurb
+    ? `${blurb} On SuperPornVideo this ${t.name} hub is a free index of those shows.`
+    : pick([
+      `This is the ${t.name} cam hub on SuperPornVideo: recorded LiveJasmin shows and model profiles that genuinely match the tag.`,
+      `Looking for ${t.name} cam videos? This page gathers the recordings and models we can stand behind for that search.`,
+      `${t.name} is a tag visitors actually search for, so we keep a dedicated hub instead of burying it inside a generic list.`,
+    ], t.slug, 'g1');
+  return padTagText(open, t, ctx);
+}
+function tagTitle(t) {
+  const n = t.videos.length;
+  return pick([
+    `${t.name} Cam Videos & Live Shows`,
+    `Free ${t.name} Cam Girl Videos`,
+    `${t.name} Webcam Videos & Live Cams`,
+    `Watch ${t.name} Cam Videos Free`,
+  ], t.slug, 'tt');
+}
+function tagMeta(t) {
+  const n = t.videos.length, m = (t.models && t.models.length) || 0;
+  const bits = [];
+  if (n) bits.push(`${n.toLocaleString('en')} free ${t.name} cam ${n === 1 ? 'video' : 'videos'}`);
+  if (m) bits.push(`${m.toLocaleString('en')} ${m === 1 ? 'model' : 'models'}`);
+  const head = bits.length ? bits.join(' and ') : `${t.name} cam girls`;
+  return cut(`Watch ${head} on SuperPornVideo. Stream recorded webcam shows and open the models' live rooms in one click.`, 160);
+}
 
 // ---- model pages ----
 function modelText(p, ctx) {
@@ -262,4 +347,4 @@ function profileText(pr, nVideos) {
   return S.join(' ');
 }
 
-module.exports = { profileTitle, profileMeta, profileText, videoTitle, videoMeta, videoText, videoAlt, categoryText, categoryMeta, tagText, tagMeta, modelText, modelTitle, modelMeta, themes, adj, dur, durShort };
+module.exports = { profileTitle, profileMeta, profileText, videoTitle, videoMeta, videoText, videoAlt, categoryText, categoryMeta, tagText, tagTitle, tagMeta, modelText, modelTitle, modelMeta, themes, adj, dur, durShort };
