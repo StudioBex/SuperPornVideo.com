@@ -246,13 +246,8 @@ function tagText(t, ctx) {
   return padTagText(open, t, ctx);
 }
 function tagTitle(t) {
-  const n = t.videos.length;
-  return pick([
-    `${t.name} Cam Videos & Live Shows`,
-    `Free ${t.name} Cam Girl Videos`,
-    `${t.name} Webcam Videos & Live Cams`,
-    `Watch ${t.name} Cam Videos Free`,
-  ], t.slug, 'tt');
+  // Stable, title-cased: "MILF Cam Videos", "Big Tits Cam Videos", "Ebony Anal Cam Videos"
+  return `${t.name} Cam Videos`;
 }
 function tagMeta(t) {
   const n = t.videos.length, m = (t.models && t.models.length) || 0;
