@@ -115,15 +115,17 @@
   }
   var cc = '';
   var pend = d.querySelectorAll('[data-ban]');
-  function applyGeo() {
-    var hiddenAny = {};
+  var lgEl = d.getElementById('live-grid');
+  function applyGeo(withLive) {
     for (var i = 0; i < pend.length; i++) {
+      if (lgEl && !withLive && lgEl.contains(pend[i])) continue; // home grid: repainted in place by the shuffle code below (avoids a layout shift)
       var el = pend[i], hide = cc ? banned(el.getAttribute('data-ban').split(','), cc) : false; // unknown country (lookup failed): show everything
+      var vh = hide && el.classList.contains('video-main') ? el.offsetHeight : 0; // measured before it collapses
       el.classList.toggle('geo-ok', !hide);
       el.classList.toggle('geo-no', hide);
       if (hide) {
         var host = el.classList.contains('video-main') ? el.parentNode : el.parentNode.parentNode;
-        var msg = host && host.querySelector('.geo-msg'); if (msg) msg.classList.add('on');
+        var msg = host && host.querySelector('.geo-msg'); if (msg) { msg.classList.add('on'); if (vh) msg.style.minHeight = vh + 'px'; }
       }
     }
     // keep the number of visible cards constant: reveal spare cards for every banned one (no layout shift)
@@ -179,10 +181,10 @@
       return html;
     };
     Promise.all([fetch('/live-home.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }), geoP]).then(function (res) {
-      var all = res[0] || []; if (all.length < 4) return;
+      var all = res[0] || []; if (all.length < 4) return applyGeo(true);
       list = all.filter(function (e) { return !(e[8] && cc && banned(e[8].split(','), cc)); });
       for (var i = list.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[k]; list[k] = t; }
-      if (list.length < step) return;
+      if (list.length < step) return applyGeo(true);
       lg.innerHTML = paint(0, step); shown = step;       // same number of cards as the server fallback: no layout shift
       if (lm && list.length > shown) {
         lm.hidden = false;
