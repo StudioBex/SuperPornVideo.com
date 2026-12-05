@@ -23,7 +23,7 @@ const UNSAFE = /\b(under ?age|underage|minor|child|children|kid|kids|loli|lolita
 
 // first URL segment that belongs to the site itself - a video category with one of these slugs is renamed
 const RESERVED = new Set(['category', 'categories', 'tag', 'tags', 'cam-girls', 'live', 'best', 'most-viewed', 'longest', 'latest', 'page', 'search',
-  'assets', 'api', 'hd', '18-usc-2257', 'privacy-policy', 'terms', 'content-removal', 'cdn-cgi', 'sitemap', 'robots', 'live-json', 'models']);
+  'assets', 'api', 'hd', 'cam-boys', 'trans-cams', 'couple-cams', 'az', 'models', '18-usc-2257', 'privacy-policy', 'terms', 'content-removal', 'cdn-cgi', 'sitemap', 'robots', 'live-json', 'models']);
 
 const SORTS = ['latest', 'best', 'most-viewed', 'longest', 'hd'];
 const SORT_LABEL = { latest: 'Newest', best: 'Best', 'most-viewed': 'Most Viewed', longest: 'Longest', hd: 'HD' };
@@ -122,6 +122,7 @@ function normalize(r, i) {
     rating, likes: Math.round(likes),
     featured: !!r.featured,
     previews: (r.previews || []).slice(0, 12), hd: !!r.hd, quality: String(r.quality || ''),
+    noun: String(r.noun || ''), section: String(r.section || ''),
     target: String(r.target || ''), bans: (r.bans || []).map(String), awe: r.source === 'awe', rank: r.order != null ? +r.order : i,
   };
   v.ts = new Date(v.date).getTime();
@@ -135,6 +136,9 @@ const cmp = {
   longest: (a, b) => (b.dur - a.dur) || cmp.latest(a, b),
   hd: (a, b) => (b.hd - a.hd) || cmp.latest(a, b),
 };
+
+// templates talk about "cam girls": other sections (couples, gay, trans) swap in their own noun ("cam couple", "gay cam boy", ...)
+const nounFix = (str, noun) => (noun ? String(str).replace(/Cam Girl/g, noun.replace(/\b[a-z]/g, (c) => c.toUpperCase())).replace(/cam girl/g, noun) : str);
 
 function build(rawList) {
   let videos = rawList.map(normalize).filter(Boolean);
@@ -151,7 +155,7 @@ function build(rawList) {
   for (const v of videos) {
     v.cat = v.cats[0];
     v.themes = seo.themes(v);
-    if (v.rewrite) { v.title = seo.videoTitle(v, usedTitles); v.slug = slugify(v.title); }
+    if (v.rewrite) { v.title = nounFix(seo.videoTitle(v, usedTitles), v.noun); v.slug = slugify(v.title); }
     let p = `${v.cat.slug}/${v.slug}`;
     if (used.has(p)) { v.slug = v.slug + '-' + String(v.id).slice(0, 6); p = `${v.cat.slug}/${v.slug}`; }
     used.add(p);
@@ -171,7 +175,7 @@ function build(rawList) {
   const usedMeta = new Set();
   for (const v of videos) {
     v.alt = v.rewrite ? seo.videoAlt(v) : v.title + ' thumbnail';
-    if (v.rewrite) { v.desc = seo.videoText(v, ctxSeo); v.meta = seo.videoMeta(v); for (let k = 1; usedMeta.has(v.meta) && k < 12; k++) v.meta = seo.videoMeta(v, '#' + k); if (usedMeta.has(v.meta)) v.meta = seo.videoMeta(v, '#0').replace(/\.$/, '') + ' (' + v.title.slice(-12) + ')'; usedMeta.add(v.meta); }
+    if (v.rewrite) { v.desc = nounFix(seo.videoText(v, ctxSeo), v.noun); v.meta = nounFix(seo.videoMeta(v), v.noun); for (let k = 1; usedMeta.has(v.meta) && k < 12; k++) v.meta = seo.videoMeta(v, '#' + k); if (usedMeta.has(v.meta)) v.meta = seo.videoMeta(v, '#0').replace(/\.$/, '') + ' (' + v.title.slice(-12) + ')'; usedMeta.add(v.meta); }
   }
   const cats = [...byCat.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const tags = [...byTag.values()].sort((a, b) => b.videos.length - a.videos.length || a.name.localeCompare(b.name, 'en'));

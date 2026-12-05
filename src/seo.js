@@ -19,7 +19,7 @@ const join = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' 
 // category -> adjective used in titles and sentences
 const ADJ = { 'Amateur Cams': 'Amateur', 'Arab & Indian': 'Arab', Asians: 'Asian', Babes: 'Babe', BBW: 'BBW', 'Big Tits': 'Big Tits', Blondes: 'Blonde', Brunettes: 'Brunette', Cosplay: 'Cosplay',
   Ebony: 'Ebony', Fetish: 'Fetish', Inked: 'Tattooed', 'Latex & Leather': 'Latex', Latina: 'Latina', Milfs: 'MILF', Redheads: 'Redhead', 'Sex Machines & Toys': 'Sex Toy', 'Small Tits': 'Petite',
-  Squirters: 'Squirting', 'Gay Cams': 'Gay', 'Trans Cams': 'Trans', Videos: 'Cam' };
+  Squirters: 'Squirting', 'Gay Cams': 'Gay', 'Trans Cams': 'Trans', 'Gay Cam Videos': 'Gay', 'Trans Cam Videos': 'Trans', 'Couple Cam Videos': 'Couple', 'Lesbian Cam Videos': 'Lesbian', Videos: 'Cam' };
 const adj = (c) => ADJ[c] || c;
 const adjl = (c) => { const a = adj(c); return /^[A-Z]{3,5}$/.test(a) ? a : a.toLowerCase(); };
 

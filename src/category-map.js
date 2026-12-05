@@ -23,7 +23,7 @@ const MAP = [
   ['Amateur Cams', ['homemade', 'amateur', 'cam girl']],
 ];
 // shown nowhere: internal / useless tags
-const HIDE_TAG = /^(ijsm_|girl$|boy$|room$|non_bedroom$|bedroom$|glamour$|erotic$|hd$)|teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|daddy|little|lolita/i;
+const HIDE_TAG = /^(ijsm_|lang_|landscape$|portrait$|girl$|boy$|room$|non_bedroom$|bedroom$|glamour$|erotic$|hd$)|teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|daddy|little|lolita/i;
 
 function categorize(tags, orientation) {
   const t = new Set(tags.map((x) => x.toLowerCase()));

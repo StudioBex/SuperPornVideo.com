@@ -1,6 +1,6 @@
 'use strict';
 /*
- * SEO template of the model pages (/cam-girls/<name>/).
+ * SEO template of the model pages (/<section>/<name>/, section = cam-girls | cam-boys | trans-cams | couple-cams).
  *
  * Searchers type "<model name> + modifier" (porn, sex, nude, videos, pics, live, cam, show, profile, bio, age ...).
  * The modifier research is in research/model-modifiers.csv. This module turns it into title / H1 / meta / H2 sections / FAQ /
@@ -11,7 +11,7 @@
  */
 const { esc, hash, truncate, cap, list: joinList } = require('./util');
 
-const PRON = { girl: ['she', 'her', 'her'], lesbian: ['she', 'her', 'her'], mature: ['she', 'her', 'her'], fetish: ['she', 'her', 'her'], transgender: ['she', 'her', 'her'], gay: ['he', 'him', 'his'], boy: ['he', 'him', 'his'], couple: ['they', 'them', 'their'] };
+const PRON = { group: ['they', 'them', 'their'], hot_flirt: ['she', 'her', 'her'], girl: ['she', 'her', 'her'], lesbian: ['they', 'them', 'their'], mature: ['she', 'her', 'her'], fetish: ['she', 'her', 'her'], transgender: ['she', 'her', 'her'], gay: ['he', 'him', 'his'], boy: ['he', 'him', 'his'], couple: ['they', 'them', 'their'] };
 const pick = (arr, seed, salt) => arr[hash(String(seed) + '|' + salt) % arr.length];
 // profile tags that describe explicit / nude content (used for honest "nude / naked" wording)
 const JUNK_TAG = /^lang_|^landscape$|^girl$|^hot$|^sexy$|^horny$|^zoom$|^snapshot$|^natural$/i;
@@ -19,12 +19,15 @@ const NUDE_TAG = /nude|naked|striptease|masturbat|pussy|squirt|dildo|anal|finger
 
 module.exports = function makeModelSeo(ctx, H) {
   const { cfg, people } = ctx;
+  // section qualifier for titles: "Gay", "Trans", "Couple" / "Lesbian" (women: none)
+  const qualify = (f, t) => (!f.q ? t : /Porn Videos/.test(t) ? t.replace('Porn Videos', `${f.q} Porn Videos`) : t.replace('Sex Cam', `${f.q} Sex Cam`));
   const abs = (p) => cfg.origin + p;
   const today = new Date().toISOString().slice(0, 10);
 
   // ---- facts -------------------------------------------------------------------------------------------------------------------
   function facts(p) {
     const m = p.live, pr = p.prof, cat = (pr && pr.cat) || 'girl';
+    const section = p.section || 'girls';
     const age = Math.max(0, parseInt((pr && pr.age) || (m && m.age), 10) || 0);
     const country = H.countryName((m && m.country) || (pr && pr.country));
     const langs = ((m && m.languages && m.languages.length ? m.languages : pr && pr.langs) || []).slice(0, 4).map(cap);
@@ -32,7 +35,7 @@ module.exports = function makeModelSeo(ctx, H) {
     const gal = (ctx.gallery && ctx.gallery.get(p.key)) || [];
     const nudeLevel = gal.length ? Math.max(...gal.map((g) => g.l)) : -1;
     return {
-      name: p.name, cat, pr: PRON[cat] || PRON.girl, noun: (pr && pr.noun) || 'cam girl',
+      name: p.name, cat, section, q: section === 'boys' ? 'Gay' : section === 'trans' ? 'Trans' : cat === 'lesbian' ? 'Lesbian' : section === 'couples' ? 'Couple' : '', pr: PRON[cat] || PRON.girl, noun: (pr && pr.noun) || 'cam girl',
       age: age >= 18 ? age : 0, country: country === 'N/A' ? '' : country, langs, tags,
       hair: (m && m.hair) || (pr && pr.hair) || '', build: (m && m.build) || (pr && pr.build) || '', eyes: (pr && pr.eyes) || '', eth: (m && m.ethnicity) || (pr && pr.eth) || '',
       rating: (m && m.rating) || (pr && pr.rating) || 0, bio: pr && pr.bio, online: !!(m && m.online),
@@ -52,11 +55,12 @@ module.exports = function makeModelSeo(ctx, H) {
     return f.bio || f.age ? `${N} Live Sex Cam, Bio & Profile` : `${N} Live Sex Cam Show & Profile`;
   }
   function title(f) {
-    let t = titleCore(f);
+    let t = qualify(f, titleCore(f));
     if (t.length > 62) t = t.replace(', Sex Cam Shows', '').replace(' & Live Sex Cam Shows', ' & Live Sex Cam').replace(', Bio & Profile', ' & Profile');
     return t;
   }
-  function h1(f) {
+  function h1(f) { return qualify(f, h1Core(f)); }
+  function h1Core(f) {
     const N = f.name, nudePics = f.gal.length && f.nudeLevel >= 2;
     if (f.nVideos && f.gal.length) return `${N} – Porn Videos, Live Sex Cam & ${nudePics ? 'Nude Pics' : 'Photos'}`;
     if (f.nVideos) return `${N} – Porn Videos & Live Sex Cam`;
@@ -74,7 +78,7 @@ module.exports = function makeModelSeo(ctx, H) {
     const tail = f.gal.length ? (f.nudeLevel >= 2 ? 'Nude pics, free chat on LiveJasmin.' : 'Photos and free chat on LiveJasmin.') : 'Free chat on LiveJasmin.';
     let out = `${lead} ${s2} ${tail}`.replace(/\s+/g, ' ').trim();
     if (out.length > 158) out = `${lead} ${tail}`;
-    return truncate(out, 158);
+    return truncate(qualify(f, out), 158);
   }
 
   // ---- profile section ----------------------------------------------------------------------------------------------------------
@@ -149,7 +153,7 @@ module.exports = function makeModelSeo(ctx, H) {
     const imgs = f.gal.length ? f.gal.slice(0, 8).map((g) => g.url) : pic ? [pic] : [];
     const o = {
       '@type': 'Person', '@id': abs(base) + '#person', name: f.name, url: abs(base), image: imgs.length ? imgs : undefined, jobTitle: 'Webcam model',
-      gender: f.cat === 'gay' || f.cat === 'boy' ? 'Male' : f.cat === 'couple' ? undefined : 'Female', description: f.bio ? truncate(f.bio, 300) : undefined,
+      gender: f.section === 'boys' ? 'Male' : f.section === 'girls' ? 'Female' : undefined, description: f.bio ? truncate(f.bio, 300) : undefined,
       homeLocation: f.country ? { '@type': 'Place', name: f.country } : undefined, knowsLanguage: f.langs.length ? f.langs : undefined,
       knowsAbout: f.tags.length ? f.tags.slice(0, 8) : undefined, hasOccupation: { '@type': 'Occupation', name: 'Webcam model' },
     };
@@ -160,7 +164,7 @@ module.exports = function makeModelSeo(ctx, H) {
   // ---- internal anchors ----------------------------------------------------------------------------------------------------------
   let bySlug = null;
   function anchorFor(card) {                        // card = relatedPeople item: {id, url}
-    if (!bySlug) { bySlug = new Map(); for (const q of people.pages) bySlug.set(`/cam-girls/${q.slug}/`, q); }
+    if (!bySlug) { bySlug = new Map(); for (const q of people.pages) bySlug.set(q.base, q); }
     const q = bySlug.get(card.url); const n = card.id;
     const opts = q && q.videos.length ? [`${n} porn videos`, `${n} live sex cam`, `${n} sex cam shows`] : [`${n} live sex cam`, `${n} profile & photos`, `${n} cam show`];
     return pick(opts, n, 'anc');

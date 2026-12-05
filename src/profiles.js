@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { decode, truncate, https, slugify } = require('./util');
+const Sec = require('./sections');
 
 const UNSAFE = /\b(under ?age|underage|minor|child|children|kid|kids|loli|lolita|preteen|pre-teen|schoolgirl|jailbait|incest)\b/i;
 const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|lolita|incest|daddy|petite girl|little/i;
@@ -13,12 +14,14 @@ const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysi
 // feed category -> label used in titles / texts / chips
 const CAT = {
   girl: { label: 'Cam Girl', noun: 'cam girl', plural: 'cam girls' },
-  lesbian: { label: 'Lesbian Cam Girl', noun: 'lesbian cam girl', plural: 'lesbian cam girls' },
+  lesbian: { label: 'Lesbian Cam Duo', noun: 'lesbian cam duo', plural: 'lesbian cam duos' },
   mature: { label: 'Mature Cam Model', noun: 'mature cam model', plural: 'mature cam models' },
   fetish: { label: 'Fetish Cam Model', noun: 'fetish cam model', plural: 'fetish cam models' },
   transgender: { label: 'Trans Cam Model', noun: 'trans cam model', plural: 'trans cam models' },
   gay: { label: 'Gay Cam Model', noun: 'gay cam model', plural: 'gay cam models' },
   boy: { label: 'Gay Cam Model', noun: 'gay cam model', plural: 'gay cam models' },
+  group: { label: 'Group Cam Show', noun: 'group cam show', plural: 'group cam shows' },
+  hot_flirt: { label: 'Cam Girl', noun: 'cam girl', plural: 'cam girls' },
   couple: { label: 'Cam Couple', noun: 'cam couple', plural: 'cam couples' },
 };
 
@@ -35,9 +38,11 @@ function normalize(o) {
   if (UNSAFE.test(blob)) return null;
   const cat = CAT[o.c] ? o.c : 'girl';
   const eth = decode(o.e || '').toLowerCase();
-  const tags = [...new Set([...ap, ...will, ...arr(o.t)].map((t) => t.toLowerCase()))].filter((t) => t.length < 28 && !SENSITIVE.test(t) && t !== eth && !/ (hair|eyes)$/.test(t));
+  const section = Sec.sectionOfCat(cat);        // derived classification: girls / boys / trans / couples (see src/sections.js)
+  const rawTags = [...new Set([...ap, ...will, ...arr(o.t)].map((t) => t.toLowerCase()))].filter((t) => t.length < 28 && !SENSITIVE.test(t) && t !== eth && !/ (hair|eyes)$/.test(t));
+  const tags = Sec.cleanModelTags(section, rawTags, { age, eth, build: o.build || '', cat, hair: o.hair || '' });
   return {
-    key: o.k, name, cat, catLabel: CAT[cat].label, noun: CAT[cat].noun, eth, country: (o.co && o.co !== 'N/A' ? String(o.co).toUpperCase() : ''), age,
+    key: o.k, name, cat, section, classified: !!o.c, rawTags, catLabel: CAT[cat].label, noun: CAT[cat].noun, eth, country: (o.co && o.co !== 'N/A' ? String(o.co).toUpperCase() : ''), age,
     rating: parseFloat(o.r) || 0, bio, turnsOn, langs: arr(o.l), hair: o.hair || '', build: o.build || '', eyes: o.eyes || '',
     tags, thumb: https(o.i || ''), image: https(o.il || o.i || ''), bans: arr(o.bn).map((s) => s.toUpperCase()), status: o.s || '', rich: !!(o.f || o.b || o.i),
   };
