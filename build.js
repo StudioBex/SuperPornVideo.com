@@ -280,7 +280,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
   };
   function profCardData(q) {
     const m = q.live, pr = q.prof;
-    return { id: q.name, online: !!(m && m.online), free: !!(m && m.free), rating: (m && m.rating) || (pr && pr.rating) || 0, country: (m && m.country) || (pr && pr.country) || '', banned: (m && m.banned) || (pr && pr.bans) || [], url: q.base,
+    return { id: q.name, key: q.key, age: (m && m.age) || (pr && pr.age) || 0, image: (m && m.image) || (pr && pr.image) || '', online: !!(m && m.online), free: !!(m && m.free), rating: (m && m.rating) || (pr && pr.rating) || 0, country: (m && m.country) || (pr && pr.country) || '', banned: (m && m.banned) || (pr && pr.bans) || [], url: q.base,
       thumb: (m && m.thumb) || (pr && pr.thumb) || (q.videos[0] && q.videos[0].thumb) || '', aff: (m && m.aff) || models.affiliateUrl({ id: q.name, category: (pr && pr.cat) || 'girl' }, true) };
   }
   const popRank = (a, b) => (b.live && b.live.online) - (a.live && a.live.online) || b.videos.length - a.videos.length || a.name.localeCompare(b.name);
@@ -311,15 +311,16 @@ fs.rmSync(OUT, { recursive: true, force: true });
   const js = fs.readFileSync('src/assets/app.js', 'utf8');
   const assetVer = crypto.createHash('sha1').update(css + js).digest('hex').slice(0, 8);
   write('assets/style.css', css); write('assets/app.js', js);
-  write('assets/fonts/roboto-latin.woff2', fs.readFileSync('src/assets/fonts/roboto-latin.woff2'));
-  write('assets/favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#1263c7"/><path d="M24 17v30l25-15z" fill="#fff"/></svg>`);
-  write('assets/ph.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#2a2a2a"/><path d="M135 62v56l50-28z" fill="#444"/></svg>`);
+  // logo mark / favicon set (src/assets/icons: favicon.svg + png sizes rendered from it)
+  for (const f of fs.readdirSync('src/assets/icons')) write('assets/' + f, fs.readFileSync(path.join('src/assets/icons', f)));
+  write('favicon.ico', fs.readFileSync('src/assets/icons/favicon.ico'));
+  write('assets/ph.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#242431"/><path d="M135 62v56l50-28z" fill="#3a3a4c"/></svg>`);
   const playerEnabled = !!cfg.videoKey;
   if (playerEnabled) {
     // The AWE player is a script URL that contains the access key (public by design: it is loaded by the visitor's browser).
     // It lives in ONE small asset instead of in every page. {ID} = video id, {CONTAINER} = id of the container <div>.
     const origin = new URL(cfg.videoBase).origin;
-    const q = new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: '{ID}', primaryColor: '#1263c7', labelColor: '#212121', c: '{CONTAINER}', disableOverlayClick: '0' });
+    const q = new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: '{ID}', primaryColor: '#d6104f', labelColor: '#212121', c: '{CONTAINER}', disableOverlayClick: '0' });
     write('assets/player-cfg.js', `window.SPV_PLAYER=${JSON.stringify(origin + '/embed/tbplyr/?' + q.toString().replace(/%7B(ID|CONTAINER)%7D/g, '{$1}'))};`);
   }
 
@@ -339,7 +340,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
     tagName: (sec, slug) => { const t = sec === 'girls' ? data.byTag.get(slug) : secData[sec] && secData[sec].tagMap.get(slug); return t ? t.name : slug; },
     cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages, gallery: gallery.load(), videoRich,
     // public AWE tube-player page (an HTML page, allowed to be public by the owner/AWE); the key only ever comes from the AWE_VIDEO_KEY build variable
-    embedUrl: (v) => (v.awe && cfg.videoKey ? new URL(cfg.videoBase).origin + '/tube-player/?' + new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: v.id, primaryColor: '#1263c7', labelColor: '#212121', disableOverlayClick: '0', embedTool: '1' }).toString() : ''),
+    embedUrl: (v) => (v.awe && cfg.videoKey ? new URL(cfg.videoBase).origin + '/tube-player/?' + new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: v.id, primaryColor: '#d6104f', labelColor: '#212121', disableOverlayClick: '0', embedTool: '1' }).toString() : ''),
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
     affiliate: (m) => models.affiliateUrl(m, true),
@@ -367,7 +368,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 
   // home (+ main archive)
   const latest = data.sorted.latest, homePages = pagesOf(V, ps);
-  const liveStrip = online.filter((m) => Sec.sectionOfCat(m.category) === 'girls').slice(0, 8);
+  const liveStrip = online.filter((m) => Sec.sectionOfCat(m.category) === 'girls').slice(0, 12);
   page('/', R.home(latest.slice(0, ps), 'latest', 1, homePages, liveStrip, Vd.featured(data, cfg.featuredCount)), '1.0', 'hourly');
   archives({ base: '/', tabs: true, members: null, skipFirst: true, h1: (s) => (s === 'latest' ? 'Newest Cam Girl Videos' : `${Vd.SORT_LABEL[s]} Cam Girl Videos`), titleBase: 'Free Cam Girl Videos', desc: 'Free cam girl videos and recorded private cams.', cur: 'home', crumbs: [['Home', '/']] });
   // sorts for page 1 of non-latest tabs are generated by archives(); latest page>1 too

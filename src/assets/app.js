@@ -14,6 +14,77 @@
     d.getElementById('cookie-ok').addEventListener('click', function () { ls('cookies-ok', '1'); ck.classList.remove('on'); });
   }
 
+  /* ---- header: hides when scrolling down on phones, shows when scrolling up ---- */
+  var hd = d.getElementById('hd'), lastY = 0;
+  if (hd) window.addEventListener('scroll', function () {
+    var y = window.pageYOffset;
+    if (window.innerWidth < 1024) hd.classList.toggle('hide', y > lastY && y > 140 && !d.body.classList.contains('menu-open')); else hd.classList.remove('hide');
+    lastY = y;
+  }, { passive: true });
+
+  /* ---- mobile menu drawer ---- */
+  var dr = d.getElementById('drawer'), mb = d.getElementById('menu-btn');
+  function menu(on) {
+    if (!dr) return;
+    dr.classList.toggle('open', on); dr.setAttribute('aria-hidden', on ? 'false' : 'true');
+    d.body.classList.toggle('menu-open', on);
+    if (mb) mb.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (on) { var x = d.getElementById('menu-x'); if (x) x.focus(); } else if (mb) mb.focus();
+  }
+  if (mb && dr) {
+    mb.addEventListener('click', function () { menu(true); });
+    d.getElementById('menu-x').addEventListener('click', function () { menu(false); });
+    dr.addEventListener('click', function (e) { if (e.target === dr) menu(false); });
+    dr.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a'); if (a) menu(false); });
+  }
+
+  /* ---- model cards: the second photo loads on first hover / touch only ---- */
+  function warm(e) {
+    var c = e.target.closest && e.target.closest('.mc .post-thumbnail'); if (!c) return;
+    var im = c.querySelector('img.alt[data-src]'); if (!im) return;
+    im.onload = function () { im.classList.add('ready'); };
+    im.src = im.getAttribute('data-src'); im.removeAttribute('data-src');
+  }
+  d.addEventListener('pointerover', warm, { passive: true });
+
+  /* ---- photo lightbox (model profile: main photo + gallery) ---- */
+  var lb = null, lbList = [], lbI = 0;
+  function lbShow(i) {
+    lbI = (i + lbList.length) % lbList.length;
+    lb.querySelector('img').src = lbList[lbI].src; lb.querySelector('img').alt = lbList[lbI].alt;
+    lb.querySelector('.ct').textContent = (lbI + 1) + ' / ' + lbList.length;
+    var many = lbList.length > 1; lb.querySelector('.pv').style.display = lb.querySelector('.nx').style.display = many ? '' : 'none';
+  }
+  function lbClose() { if (lb) { lb.classList.remove('on'); d.body.style.overflow = ''; } }
+  function lbOpen(list, i) {
+    if (!lb) {
+      lb = d.createElement('div'); lb.className = 'lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Photo viewer');
+      lb.innerHTML = '<img alt=""><button class="x" type="button" aria-label="Close">&times;</button><button class="pv" type="button" aria-label="Previous photo">&lsaquo;</button><button class="nx" type="button" aria-label="Next photo">&rsaquo;</button><div class="ct"></div>';
+      d.body.appendChild(lb);
+      lb.addEventListener('click', function (e) {
+        if (e.target.classList.contains('pv')) lbShow(lbI - 1); else if (e.target.classList.contains('nx')) lbShow(lbI + 1); else if (e.target.tagName !== 'IMG') lbClose(); else lbShow(lbI + 1);
+      });
+      var tx = 0;
+      lb.addEventListener('touchstart', function (e) { tx = e.changedTouches[0].clientX; }, { passive: true });
+      lb.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) lbShow(lbI + (dx < 0 ? 1 : -1)); }, { passive: true });
+      d.addEventListener('keydown', function (e) { if (!lb.classList.contains('on')) return; if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowRight') lbShow(lbI + 1); else if (e.key === 'ArrowLeft') lbShow(lbI - 1); });
+    }
+    lbList = list; lb.classList.add('on'); d.body.style.overflow = 'hidden'; lbShow(i);
+    lb.querySelector('.x').focus();
+  }
+  d.addEventListener('click', function (e) {
+    var im = e.target.closest && (e.target.closest('.gal-item img') || e.target.closest('.hero-photo img.hp')); if (!im) return;
+    var list = [], idx = 0, mainImg = d.querySelector('.hero-photo img.hp');
+    if (mainImg) list.push({ src: mainImg.getAttribute('data-full') || mainImg.currentSrc || mainImg.src, alt: mainImg.alt });
+    [].forEach.call(d.querySelectorAll('.gal-item img'), function (g) { list.push({ src: g.currentSrc || g.src, alt: g.alt }); });
+    for (var i = 0; i < list.length; i++) if (list[i].alt === im.alt && (list[i].src === (im.getAttribute('data-full') || im.currentSrc || im.src))) { idx = i; break; }
+    lbOpen(list, idx);
+  });
+  [].forEach.call(d.querySelectorAll('.hero-photo'), function (h) {
+    var b = d.createElement('button'); b.type = 'button'; b.className = 'zoom'; b.textContent = 'View photo'; b.setAttribute('aria-label', 'View photo larger');
+    b.addEventListener('click', function () { var m = h.querySelector('img.hp'); if (m) m.click(); }); h.appendChild(b);
+  });
+
   /* ---- back to top ---- */
   var bt = d.getElementById('back-top');
   if (bt) {
@@ -114,7 +185,7 @@
       var r = find(q, 48);
       if (!r.length) { res.outerHTML = '<p>' + res.getAttribute('data-none') + '</p>'; return; }
       res.innerHTML = r.map(function (m) {
-        return '<article class="thumb-block"><a class="post-thumbnail" href="' + m[1] + '"><img src="' + esc(m[2] || '/assets/ph.svg') + '" alt="' + esc(m[0]) + '" width="320" height="180" loading="lazy">' + (m[5] ? '<span class="badge">LIVE</span>' : '') + '</a><header class="entry-header"><span class="title"><a href="' + m[1] + '">' + esc(m[0]) + '</a></span><div class="under-thumb"><span>' + (m[4] === 'p' ? 'Cam girl' : 'Video') + '</span></div></header></article>';
+        return '<article class="thumb-block' + (m[4] === 'p' ? ' mc' : '') + '"><a class="post-thumbnail" href="' + m[1] + '"><img src="' + esc(m[2] || '/assets/ph.svg') + '" alt="' + esc(m[0]) + '" width="320" height="180" loading="lazy">' + (m[5] ? '<span class="badge">LIVE</span>' : '') + '</a><header class="entry-header"><span class="title"><a href="' + m[1] + '">' + esc(m[0]) + '</a></span><div class="under-thumb"><span>' + (m[4] === 'p' ? 'Cam girl' : 'Video') + '</span></div></header></article>';
       }).join('');
     });
   }

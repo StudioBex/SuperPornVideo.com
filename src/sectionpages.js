@@ -132,7 +132,13 @@ module.exports = function makeSectionPages(ctx, H) {
     const secs = ctx.sections.map((x) => `<li${x.key === k ? ' class="cur"' : ''}><a href="/${x.slug}/">${esc(x.nav)}</a></li>`).join('');
     return `<aside class="archive-aside"><h3>Sections</h3><ul>${secs}</ul>${tags ? `<hr><h3>${esc(S.crumb)} tags</h3><ul>${tags}</ul>` : ''}<a class="all" href="/${S.slug}/">All ${esc(S.plural)} &gt;</a></aside>`;
   }
+  function secChips(k, h) {
+    const S = SEC(k), D = sd(k);
+    const tags = D.tags.filter((t) => !t.thin).slice(0, 30).map((t) => `<a href="${ctx.secTagUrl(k, t.slug)}">${esc(t.name)}</a>`).join('');
+    return `<${h}>${esc(S.crumb)} Tags</${h}><div class="chips">${tags}</div><a class="all" href="/${S.slug}/">All ${esc(S.plural)} &gt;</a>`;
+  }
   ctx.secAside = secAside;
+  ctx.secChips = secChips;
   return { hubPage, lettersPage, secTagPage, pretty };
 };
 module.exports.pretty = pretty;
