@@ -251,7 +251,8 @@ body.has-cta #back-top{bottom:160px}
 #age .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 #age .btns .btn{flex:1 1 220px}
 #age a.ex{background:var(--card2);color:var(--text);box-shadow:none}
-#age a{color:var(--pink)}
+#age .box p a{color:var(--pink)}
+#age .btns a.live{color:#fff}
 
 /* ---------- tablet / desktop ---------- */
 @media(min-width:640px){
