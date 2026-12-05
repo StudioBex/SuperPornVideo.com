@@ -129,8 +129,8 @@ body.menu-open{overflow:hidden}
 .thumb-block .go{display:flex;align-items:center;justify-content:center;min-height:48px;margin:auto 10px 10px;background:var(--btn);color:#fff;font-size:16px;font-weight:800;border-radius:999px;box-shadow:0 6px 16px rgba(214,16,79,.35)}
 .thumb-block .go:hover{filter:brightness(1.12);text-decoration:none}
 .geo-msg{display:none;font-size:13px;color:var(--muted);padding:8px 0}.geo-msg.on{display:block}
-[data-ban]{display:none}[data-ban].geo-ok{display:block}
-.thumb-block[data-ban].geo-ok{display:flex}
+/* pending geo lookup: keep the box (no layout shift) but invisible; banned = removed; lookup failed = shown */
+[data-ban]:not(.geo-ok){visibility:hidden}[data-ban].geo-no{display:none}
 
 /* live strip (home) */
 .live-strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 14px;padding:4px 14px 14px;margin:0 -14px;scrollbar-width:thin;scrollbar-color:#3a3a4c transparent;-webkit-overflow-scrolling:touch}
@@ -288,7 +288,7 @@ body.has-cta #back-top{bottom:160px}
   .live-box .btn.live{flex:1 1 100%}
   .cols{columns:4 180px}
   .cookie{padding-bottom:14px}
-  .video-main:not([data-ban]),.video-main[data-ban].geo-ok{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
+  .video-main{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:28px;align-items:start}
   .video-main>*{grid-column:1}
   .video-main>h1{grid-column:1/-1}
   .video-main>.live-box{grid-column:2;grid-row:2/span 4;margin:0}

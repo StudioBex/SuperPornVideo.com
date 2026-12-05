@@ -42,6 +42,13 @@ function write(rel, content) {
   fs.writeFileSync(f, content);
   fileCount++;
 }
+// date of the last commit (stable between 30-minute rebuilds), never earlier than the last data import
+function siteDate() {
+  let g = '';
+  try { g = require('child_process').execSync('git log -1 --format=%cs', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { g = ''; }
+  const imp = (Vd.importDate() || '').slice(0, 10);
+  return [g, imp].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || new Date().toISOString().slice(0, 10);
+}
 function page(urlPath, html, prio, freq, lastmod) { write(path.posix.join(urlPath, 'index.html'), html); written.push([urlPath, lastmod || null, freq, prio]); }
 const pagesOf = (n, size) => Math.max(1, Math.ceil(n / size));
 
@@ -331,6 +338,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
   const top = (arr, n, ok) => { const c = new Map(); for (const x of arr) if (!ok || ok(x)) c.set(x, (c.get(x) || 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map((e) => e[0]); };
   const ctx = {
     importDate: (Vd.importDate() || '').slice(0, 10),
+    siteDate: siteDate(),
     topTagsOf: (g, n) => top(g.videos.flatMap((v) => v.tags.map((t) => t.name)), n, (t) => t.toLowerCase() !== (g.name || '').toLowerCase()),
     topModelsOf: (g, n) => top(g.videos.flatMap((v) => v.actors.map((a) => a.name)), n),
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
@@ -376,7 +384,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
   // categories
   for (const c of data.cats) {
     const members = new Set(c.videos.map((v) => v.id));
-    archives({ base: `/category/${c.slug}/`, tabs: true, members, h1: (s) => `${c.name} Cam Girl Videos`, titleBase: `${c.name} Cam Girl Videos`, introFor: (pg) => (pg === 1 ? seo.categoryText(c, ctx) : ''), desc: seo.categoryMeta(c), cur: 'categories', catSlug: c.slug, crumbs: [['Home', '/'], ['Categories', '/categories/'], [c.name, `/category/${c.slug}/`]] });
+    archives({ base: `/category/${c.slug}/`, tabs: true, members, h1: (s) => `${c.name} Cam Girl Videos`, titleBase: `${c.name} Cam Girl Videos`, introFor: (pg) => (pg === 1 ? seo.categoryText(c, ctx) : ''), kw: c.name, desc: seo.categoryMeta(c), cur: 'categories', catSlug: c.slug, crumbs: [['Home', '/'], ['Categories', '/categories/'], [c.name, `/category/${c.slug}/`]] });
   }
   // tags (newest only)
   for (const t of tagPick) {
@@ -395,7 +403,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
       h1: () => `${t.name} Cam Videos`,
       titleBase: `${t.name} Cam Videos`,
       title: seo.tagTitle(t) + (seo.tagTitle(t).includes(cfg.siteName) ? '' : ' | ' + cfg.siteName),
-      introFor: (pg) => (pg === 1 ? seo.tagText(t, ctx) : ''),
+      introFor: (pg) => (pg === 1 ? seo.tagText(t, ctx) : ''), kw: t.name,
       desc: seo.tagMeta(t),
       noindex: !!t.thin,
       after: (t.videos.length || mods.length) ? (modHtml + relHtml) : relHtml,
@@ -451,12 +459,14 @@ fs.rmSync(OUT, { recursive: true, force: true });
 
   // ---- 6. sitemap / robots / headers ----
   // sitemap index + typed sitemaps (pages / videos / models), image:image entries for thumbnails and model photos
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = ctx.siteDate;                 // stable between rebuilds of the same commit (lastmod must only change when content changes)
   const smEntry = ([u, lm, , ], imgs) => `<url><loc>${esc(cfg.origin + u)}</loc><lastmod>${lm || todayIso}</lastmod>${(imgs || []).map((i) => `<image:image><image:loc>${esc(i.loc)}</image:loc></image:image>`).join('')}</url>`;
   const groups = { pages: [], videos: [], models: [] };
   const secPrefixes = Sec.SECTIONS.map((x) => `/${x.slug}/`);
   const isModelUrl = (u) => secPrefixes.some((pf) => u.startsWith(pf) && u !== pf && !/^\/[^/]+\/(az|tag)\//.test(u));
-  for (const e of written) (isModelUrl(e[0]) ? groups.models : sitemapImages.has(e[0]) ? groups.videos : groups.pages).push(e);
+  // paginated archive pages (/page/N/, N>=2) stay crawlable through the pager links but are not submitted in the sitemaps
+  const inSitemap = (e) => !/\/page\/\d+\/$/.test(e[0]);
+  for (const e of written.filter(inSitemap)) (isModelUrl(e[0]) ? groups.models : sitemapImages.has(e[0]) ? groups.videos : groups.pages).push(e);
   const smIndex = [];
   for (const [kind, list] of Object.entries(groups)) {
     for (let i = 0, n = 1; i < list.length || (i === 0 && n === 1 && list.length === 0); i += 40000, n++) {
@@ -503,13 +513,38 @@ fs.rmSync(OUT, { recursive: true, force: true });
       if (t !== u) { redir.push([u, t]); ruleOf.set(u, t); }
     }
   } catch (e) { /* no legacy list */ }
-  const redirLines = [...new Map(redir.map(([a, b]) => [a, b])).entries()].filter(([a, b]) => a !== b).map(([a, b]) => `${a} ${b} 301`);
+  // never redirect away from a URL that is a live page (slug collisions), and flatten chains (A -> B -> C becomes A -> C)
+  const rmap = new Map(redir.filter(([a, b]) => a !== b && !writtenHtml.has(a)).map(([a, b]) => [a, b]));
+  const finalOf = (u) => { let n = 0; while (rmap.has(u) && n++ < 10) u = rmap.get(u); return u; };
+  const redirLines = [...rmap.entries()].map(([a, b]) => [a, finalOf(b)]).filter(([a, b]) => a !== b).map(([a, b]) => `${a} ${b} 301`);
   redirLines.push('/models/* /cam-girls/az/:splat 301');                    // old A-Z lists (/models/<letter>/) -> girls A-Z
   if (redirLines.length > 2100) console.warn(`[build] WARNING: ${redirLines.length} redirect rules exceed the Cloudflare limit (2000 static + 100 dynamic)`);
   write('_redirects', redirLines.join('\n') + '\n');
   console.log(`[build] redirects: ${redirLines.length} rules (${videoRedirects} moved videos, the rest models / tags / listing pages)`);
   write('robots.txt', flags.noindex ? `# SAMPLE BUILD - not indexable\nUser-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: ${cfg.origin}/sitemap.xml\n`);
-  write('_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/live.json\n  Cache-Control: public, max-age=300\n`);
+  write('_headers', [
+    '/*',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()',
+    '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+    '  X-Frame-Options: SAMEORIGIN',
+    "  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests",
+    '  Cross-Origin-Opener-Policy: same-origin-allow-popups',
+    '  Rating: RTA-5042-1996-1400-1577-RTA',
+    '',
+    '/assets/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+    '/sitemap*.xml',
+    '  Cache-Control: public, max-age=3600',
+    '',
+    '/live.json',
+    '  Cache-Control: public, max-age=300',
+    '  X-Robots-Tag: noindex',
+    '/search.json',
+    '  X-Robots-Tag: noindex',
+    ''].join('\n'));
   
 
   const files = (function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); })(OUT);

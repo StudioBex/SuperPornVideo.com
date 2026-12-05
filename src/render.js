@@ -6,6 +6,7 @@ const V = require('./videos');
 const seo = require('./seo');
 const legalTexts = require('./legal');
 const makeModelSeo = require('./modelseo');
+const { emph, collectionLd } = require('./seoenhance');
 
 const regionNames = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { return null; } })();
 const countryName = (code) => { if (!code) return ''; const c = code.split(':')[0]; try { return (regionNames && regionNames.of(c)) || c; } catch (e) { return c; } };
@@ -31,6 +32,7 @@ module.exports = function makeRenderer(ctx) {
   const { cfg, data, people, live, flags } = ctx;
   const MS = makeModelSeo(ctx, { countryName });
   const abs = (p) => cfg.origin + p;
+  const ORG_LD = () => ({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs('/') + '#organization', name: cfg.siteName, url: abs('/'), logo: { '@type': 'ImageObject', url: abs('/assets/icon-512.png'), width: 512, height: 512 }, email: cfg.contactEmail, description: `${cfg.siteName} is a free cam girl tube with recorded webcam shows and links to the same models' live rooms on LiveJasmin.` });
   const ph = "this.onerror=null;this.src='/assets/ph.svg'";
   const banAttr = (list) => (list && list.length ? ` data-ban="${esc(list.join(','))}"` : '');
   const num = (n) => String(n);
@@ -53,7 +55,7 @@ module.exports = function makeRenderer(ctx) {
     const stats = (v.views || v.rating)
       ? `<span class="views">${ICON.eye} ${num(v.views)}</span><span class="rating">${ICON.up} <span class="r">${v.rating}%</span></span>`
       : `<span>${u ? ICON.user + ' ' + (pu ? `<a href="${pu}">${esc(u.name)}</a>` : esc(u.name)) : v.dur ? ICON.clock + ' ' + V.fmtDur(v.dur) : ''}</span>${v.quality ? `<span>${esc(v.quality.toUpperCase())}</span>` : ''}`;
-    return `<article class="thumb-block"${banAttr(v.bans)}><a class="post-thumbnail" href="${v.url}" title="${esc(v.title)}"><img src="${esc(v.thumb || '/assets/ph.svg')}" alt="${esc(v.alt || v.title)}" width="320" height="180" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}">${v.dur ? `<span class="duration">${V.fmtDur(v.dur)}</span>` : ''}${v.hd ? '<span class="tag-hd">HD</span>' : ''}</a><header class="entry-header"><span class="title"><a href="${v.url}">${esc(v.title)}</a></span><div class="under-thumb">${stats}</div></header></article>`;
+    return `<article class="thumb-block"${banAttr(v.bans)}><a class="post-thumbnail" href="${v.url}" title="${esc(v.title)}"><img src="${esc(v.thumb || '/assets/ph.svg')}" alt="${esc(v.alt || v.title)}" width="320" height="180" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}">${v.dur ? `<span class="duration">${V.fmtDur(v.dur)}</span>` : ''}${v.hd ? '<span class="tag-hd">HD</span>' : ''}</a><header class="entry-header"><span class="title"><a href="${v.url}">${esc(v.title)}</a></span><div class="under-thumb">${stats}</div></header></article>`;
   }
   const videoGrid = (list) => (list.length ? `<div class="grid">${list.map(videoCard).join('')}</div><p class="geo-msg">Some videos are hidden because they are not available in your country.</p>` : '<p>No videos yet.</p>');
 
@@ -130,11 +132,11 @@ module.exports = function makeRenderer(ctx) {
 <meta name="rta" content="RTA-5042-1996-1400-1577-RTA"><meta name="rating" content="adult"><meta name="theme-color" content="#0b0b10"><meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/favicon.svg?v=${ctx.assetVer}" type="image/svg+xml"><link rel="icon" href="/assets/favicon-32.png?v=${ctx.assetVer}" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=${ctx.assetVer}"><link rel="manifest" href="/assets/site.webmanifest?v=${ctx.assetVer}">
 ${ctx.imgOrigin ? `<link rel="preconnect" href="${esc(ctx.imgOrigin)}">` : ''}${o.head || ''}
-<link rel="stylesheet" href="/assets/style.css?v=${ctx.assetVer}">
+<link rel="stylesheet" href="/assets/style.css?v=${ctx.assetVer}"><noscript><style>[data-ban]{visibility:visible!important}</style></noscript>
 <script>try{if(localStorage.getItem('age18'))document.documentElement.className='age-ok'}catch(e){}</script>
 ${ld}
 </head><body class="theme-${cfg.theme}${o.cta ? ' has-cta' : ''}">
-<div id="age" role="dialog" aria-modal="true" aria-labelledby="age-t"><div class="box"><h2 id="age-t">18+ Adults only</h2><p>${esc(cfg.siteName)} contains age-restricted material, including nudity and explicit depictions of sexual activity. By entering you confirm that you are at least 18 years old (or the age of majority where you live) and that you agree to view such material.</p><div class="btns"><button class="btn big live" id="age-ok" type="button">I am 18 or older &mdash; Enter</button><a class="btn big ex" href="https://www.google.com/" rel="nofollow">Exit</a></div><p style="margin:16px 0 0"><a href="/terms/">Terms &amp; Conditions</a></p></div></div>
+<div id="age" data-nosnippet role="dialog" aria-modal="true" aria-labelledby="age-t"><div class="box"><h2 id="age-t">18+ Adults only</h2><p>${esc(cfg.siteName)} contains age-restricted material, including nudity and explicit depictions of sexual activity. By entering you confirm that you are at least 18 years old (or the age of majority where you live) and that you agree to view such material.</p><div class="btns"><button class="btn big live" id="age-ok" type="button">I am 18 or older &mdash; Enter</button><a class="btn big ex" href="https://www.google.com/" rel="nofollow">Exit</a></div><p style="margin:16px 0 0"><a href="/terms/">Terms &amp; Conditions</a></p></div></div>
 ${sample}<div class="wrap">
 <header class="site-header" id="hd"><div class="hd-in"><a class="logo" href="/" aria-label="${esc(cfg.siteName)}">${logo()}</a>
 <form class="search" action="/search/" method="get" role="search"><label class="sr" for="q">Search</label><input id="q" name="q" type="search" placeholder="Search models, videos, tags..." autocomplete="off" enterkeyhint="search"><button type="submit" aria-label="Search">${ICON.search}</button><div id="sugg" class="sugg" hidden></div></form>
@@ -152,7 +154,7 @@ ${pills(o.catSlug, liveHref, liveAttr, o.sec)}
 </footer></div>
 ${bottomNav}${drawer}
 <button id="back-top" type="button" aria-label="Back to top">${ICON.chev}</button>
-<div class="cookie" id="cookie" role="region" aria-label="Cookies"><span>We use cookies to remember your choices and for the third-party video player. By continuing you accept them. <a href="/privacy-policy/">Privacy</a></span><button type="button" id="cookie-ok">Accept</button></div>
+<div class="cookie" id="cookie" data-nosnippet role="region" aria-label="Cookies"><span>We use cookies to remember your choices and for the third-party video player. By continuing you accept them. <a href="/privacy-policy/">Privacy</a></span><button type="button" id="cookie-ok">Accept</button></div>
 ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
 </body></html>`;
   }
@@ -171,8 +173,8 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const cr = crumbs(o.crumbs);
     const prev = o.page > 1 ? `<link rel="prev" href="${abs(url(o.page - 1))}">` : '';
     const next = o.page < o.pages ? `<link rel="next" href="${abs(url(o.page + 1))}">` : '';
-    const body = `${cr.html}${o.top || ''}<h1 class="${o.h1c || 't'}">${esc(o.h1)}</h1>${o.intro ? `<p class="lead">${esc(o.intro)}</p>` : ''}${o.tabs ? filterTabs(o.base, o.sort, sorts) : ''}${videoGrid(o.list)}${pager(url, o.page, o.pages)}${o.after || ''}`;
-    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld], prevNext: prev + next, noindex: !!(o.noindex || (o.sort !== 'latest' && false)) });
+    const body = `${cr.html}${o.top || ''}<h1 class="${o.h1c || 't'}">${esc(o.h1)}</h1>${o.intro ? `<p class="lead">${o.kw ? emph(esc(o.intro), o.kw) : esc(o.intro)}</p>` : ''}${o.tabs ? filterTabs(o.base, o.sort, sorts) : ''}${videoGrid(o.list)}${pager(url, o.page, o.pages)}${o.after || ''}`;
+    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld, collectionLd({ name: o.h1, url: abs(url(o.page)), desc: o.desc, abs, dateModified: ctx.siteDate, items: o.list.map((v) => ({ url: v.url, name: v.title })) })], prevNext: prev + next, noindex: !!(o.noindex || (o.sort !== 'latest' && false)) });
   }
 
   function home(pageList, sort, page, pages, liveStrip, featured) {
@@ -180,8 +182,8 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const strip = liveStrip.length ? `<div class="strip-wrap"><div class="sec-head"><h2 class="widget-title">Live Cam Girls Online Now</h2><a class="more" href="${live.enabled ? '/live/' : ctx.genericLive}">More live cams &raquo;</a></div><div class="live-strip">${liveStrip.map((m, i) => liveCard(m, i, true)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p></div>` : '';
     const feat = featured.length ? `<h2 class="widget-title">Featured Videos</h2><div class="grid">${featured.map(videoCard).join('')}</div>` : '';
     const body = `<h1 class="t" style="margin:0 0 4px">${page > 1 ? 'Free Cam Girl Videos &amp; Live Cams' : 'Free Cam Porn Videos &amp; Live Sex Cams'}</h1>${strip}${feat}<h2 class="widget-title">Newest Cam Girl Videos</h2>${filterTabs('/', sort, data.sorts)}${videoGrid(pageList)}${pager(url, page, pages)}<p class="lead" style="margin-top:22px">${esc(cfg.siteName)} is a free cam girl tube: ${data.videos.length.toLocaleString('en')} recorded cam videos in ${data.cats.length} categories${live.enabled ? ', plus live webcam girls online right now' : ''}.</p>`;
-    const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: cfg.siteName, url: abs('/'), potentialAction: { '@type': 'SearchAction', target: abs('/search/') + '?q={q}', 'query-input': 'required name=q' } };
-    const org = { '@context': 'https://schema.org', '@type': 'Organization', name: cfg.siteName, url: abs('/'), logo: abs('/assets/icon-512.png') };
+    const site = { '@context': 'https://schema.org', '@type': 'WebSite', '@id': abs('/') + '#website', name: cfg.siteName, alternateName: cfg.domain, url: abs('/'), inLanguage: 'en', publisher: { '@id': abs('/') + '#organization' }, potentialAction: { '@type': 'SearchAction', target: abs('/search/') + '?q={q}', 'query-input': 'required name=q' } };
+    const org = ORG_LD();
     const list = { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: pageList.slice(0, 12).map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(v.url), name: v.title })) };
     return layout({ path: url(page), title: page > 1 ? `Free Cam Girl Videos - Page ${page} | ${cfg.siteName}` : `Free Cam Porn Videos & Live Sex Cams | ${cfg.siteName}`, desc: page > 1 ? `Page ${page} of the newest free cam girl videos on ${cfg.siteName}.` : `Watch ${data.videos.length.toLocaleString('en')} free cam porn videos and recorded webcam sex shows, then chat with the same cam girls live. New cam videos added regularly.`, body, cur: 'home', image: pageList[0] && pageList[0].thumb, ld: page > 1 ? [site] : [site, org, list] });
   }
@@ -189,6 +191,9 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
   // ---- video page ----
   function playerBlock(v) {
     const poster = esc(v.thumb || '/assets/ph.svg');
+    const eu = !v.embed && ctx.embedUrl ? ctx.embedUrl(v) : '';
+    // a real <iframe> in the HTML (lazy-loaded) so Google can find and index the video; the click-to-load facade below is only the fallback
+    if (eu) return `<div class="video-player"><iframe src="${esc(eu)}" title="${esc(v.title)}" width="640" height="360" loading="lazy" allowfullscreen allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe></div>`;
     if (v.embed) return `<div class="video-player"><iframe src="${esc(v.embed)}" title="${esc(v.title)}" loading="lazy" allowfullscreen allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe></div>`;
     if (v.videoUrl) return `<div class="video-player"><video controls preload="none" playsinline poster="${poster}" src="${esc(v.videoUrl)}"></video></div>`;
     if (v.awe && ctx.playerEnabled) return `<div class="video-player" id="vp" data-id="${esc(v.id)}"><img src="${poster}" alt="${esc(v.alt || v.title)}" width="640" height="360" onerror="${ph}"><button class="play-btn" type="button" aria-label="Play video">${ICON.play}</button></div>`;
@@ -216,10 +221,10 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const rel = ctx.related(v);
     const pv = v.previews.length ? `<div class="previews">${v.previews.slice(0, 10).map((u) => `<img src="${esc(u)}" alt="" width="160" height="90" loading="lazy" onerror="this.style.visibility='hidden'">`).join('')}</div>` : '';
     const cr = crumbs([['Home', '/'], vsec === 'girls' ? [v.cat.name, `/category/${v.cat.slug}/`] : [ctx.secBy[vsec].crumb, `/${ctx.secBy[vsec].slug}/`], [v.title, v.url]]);
-    const body = `${cr.html}<div class="video-main"${banAttr(v.bans)}><h1>${esc(v.title)}</h1>${playerBlock(v)}<div class="vmeta">${meta}</div>${liveBox}${a ? MS.videoToModel(name, personUrl(a), !!personUrl(a)) : ''}${v.desc ? `<p class="desc">${esc(v.desc)}</p>` : ''}<div class="chips">${catChips}${tagChips}</div>${pv}</div><p class="geo-msg">This video is not available in your country.</p>${rel.length ? `<h2 class="widget-title">Related Videos</h2>${videoGrid(rel)}` : ''}`;
+    const body = `${cr.html}<div class="video-main"${banAttr(v.bans)}><h1>${esc(v.title)}</h1>${playerBlock(v)}<div class="vmeta">${meta}</div>${liveBox}${a ? MS.videoToModel(name, personUrl(a), !!personUrl(a)) : ''}${v.desc ? `<p class="desc">${a ? emph(esc(v.desc), name) : esc(v.desc)}</p>` : ''}<div class="chips">${catChips}${tagChips}</div>${pv}</div><p class="geo-msg">This video is not available in your country.</p>${rel.length ? `<h2 class="widget-title">Related Videos</h2>${videoGrid(rel)}` : ''}`;
     const thumbs = [v.thumb, ...(v.previews || []).slice(0, 3)].filter(Boolean).map((u) => (u.startsWith('/') ? abs(u) : u));
     const kw = [...new Set([...(a ? [a.name] : []), ...v.tags.map((t) => t.name), ...v.cats.map((c) => c.name)])].slice(0, 14).join(', ');
-    const vo = { '@context': 'https://schema.org', '@type': 'VideoObject', '@id': abs(v.url) + '#video', name: v.title, description: v.meta || truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: thumbs.length ? thumbs : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || ctx.embedUrl(v) || undefined, contentUrl: v.videoUrl || undefined, isFamilyFriendly: false, inLanguage: 'en', isAccessibleForFree: true, genre: v.cats.map((c) => c.name).slice(0, 4), keywords: kw || undefined, mainEntityOfPage: abs(v.url), publisher: { '@type': 'Organization', name: cfg.siteName, url: abs('/') }, actor: a ? { '@type': 'Person', name, url: personUrl(a) ? abs(personUrl(a)) : undefined } : undefined };
+    const vo = { '@context': 'https://schema.org', '@type': 'VideoObject', '@id': abs(v.url) + '#video', name: v.title, description: v.meta || truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: thumbs.length ? thumbs : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || ctx.embedUrl(v) || undefined, contentUrl: v.videoUrl || undefined, isFamilyFriendly: false, inLanguage: 'en', isAccessibleForFree: true, genre: v.cats.map((c) => c.name).slice(0, 4), keywords: kw || undefined, mainEntityOfPage: abs(v.url), publisher: { '@type': 'Organization', name: cfg.siteName, url: abs('/'), logo: { '@type': 'ImageObject', url: abs('/assets/icon-512.png'), width: 512, height: 512 } }, interactionStatistic: v.views > 0 ? { '@type': 'InteractionCounter', interactionType: { '@type': 'WatchAction' }, userInteractionCount: v.views } : undefined, actor: a ? { '@type': 'Person', name, url: personUrl(a) ? abs(personUrl(a)) : undefined } : undefined };
     for (const k of Object.keys(vo)) if (vo[k] === undefined || (Array.isArray(vo[k]) && !vo[k].length)) delete vo[k];
     ctx.sitemapImages.set(v.url, [{ loc: thumbs[0], title: v.title }].filter((x) => x.loc));
     const embedLoc = v.embed || ctx.embedUrl(v);
@@ -263,7 +268,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const facts = src ? [['Status', online ? (m.free ? 'Online - free chat' : 'Online - in a show') : 'Offline'], ['Type', pr && pr.catLabel], ['Age', (pr && pr.age) || (m && m.age)], ['Country', countryName((m && m.country) || (pr && pr.country))], ['Languages', ((m && m.languages.length ? m.languages : pr && pr.langs) || []).slice(0, 4).map(cap).join(', ')], ['Rating', (m && m.rating) || (pr && pr.rating) ? Number((m && m.rating) || pr.rating).toFixed(2) + ' / 5' : ''], ['Ethnicity', cap((m && m.ethnicity) || (pr && pr.eth))], ['Hair', cap((m && m.hair) || (pr && pr.hair))], ['Build', cap((m && m.build) || (pr && pr.build))]].filter((f) => f[1] && f[1] !== 'N/A') : [];
     const factsHtml = facts.length ? `<dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
     const intro = pr ? seo.profileText(pr, p.videos.length) : seo.modelText(p, ctx);
-    const text = page === 1 ? `<p class="desc">${esc(intro)}</p>` : '';
+    const text = page === 1 ? `<p class="desc">${emph(esc(intro), p.name)}</p>` : '';
     const sub = online ? esc(m.topic || 'Live cam show') : pr ? `Offline right now. Open ${esc(p.name)}'s room on LiveJasmin and tap "Notify me" to get an alert when ${esc(p.name)} is online.` : `Chat with ${esc(p.name)} live when online`;
     const ctaLabel = online || !pr ? `Watch ${esc(p.name)} LIVE` : `Visit ${esc(p.name)} / Notify me when online`;
     const box = `<div class="live-box${online ? ' is-online' : ''}"${banAttr((m && m.banned) || (pr && pr.bans))} data-live-key="${esc(p.key)}" data-live-name="${esc(p.name)}"><div><strong>${online ? `${esc(p.name)} is online now` : pr ? `${esc(p.name)} is offline - visit the room or get notified` : `Watch ${esc(p.name)} LIVE`}</strong><span class="s">${sub}</span></div><div class="btns"><a class="btn big live live-cta" href="${esc(aff)}" target="_blank" rel="nofollow sponsored noopener">${ctaLabel}</a></div></div>`;
@@ -307,7 +312,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const hero = `<section class="hero">${photo}<div class="hero-info"><h1>${h1}</h1>${box}${factsHtml}${chipsHtml}</div></section>`;
     const body = `${cr.html}${hero}${first ? `<h2 class="widget-title">${esc(MS.profileHeading(f))}</h2>` : ''}${text}${gal}${list.length ? `<h2 class="widget-title">${esc(p.name)} Porn Videos &amp; Recorded Sex Cam Shows (${p.videos.length})</h2>${videoGrid(list)}${pager(url, page, pages)}` : ''}${bio}${first ? MS.doesOnCam(f, tagLink) : ''}${first ? MS.faqHtml(f, Q) : ''}${more2}`;
     const person = MS.personLd(f, p, base, pic || (p.videos[0] && p.videos[0].thumb));
-    const ld = [cr.ld, { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, url: abs(url(page)), dateModified: new Date().toISOString().slice(0, 10), mainEntity: person }];
+    const ld = [cr.ld, { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, url: abs(url(page)), dateCreated: ctx.importDate || undefined, dateModified: ctx.siteDate, mainEntity: person }];
     if (first && Q.length) ld.push(MS.faqLd(Q));
     if (first) ctx.sitemapImages.set(base, MS.sitemapImages(f, pic || (p.videos[0] && p.videos[0].thumb)));
     return layout({ path: url(page), title, desc, body, cur: p.section, sec: p.section, image: (f.gal[0] && f.gal[0].url) || pic || (p.videos[0] && p.videos[0].thumb), ld, ogType: 'profile', noindex: MS.isThin(p), cta: true, head });

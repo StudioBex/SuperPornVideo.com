@@ -104,7 +104,10 @@
   function geo() {
     var c = ''; try { c = sessionStorage.getItem('cc') || ''; } catch (e) {}
     if (c) return Promise.resolve(c);
-    return fetch('/cdn-cgi/trace', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    // 3 s timeout: a slow or failed lookup must never keep content hidden (fail open)
+    var ac = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ac) ac.abort(); }, 3000);
+    return fetch('/cdn-cgi/trace', { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) { return r.text(); }).then(function (t) {
+      clearTimeout(to);
       var m = /loc=([A-Z]{2})/.exec(t), v = m ? m[1] : '';
       if (v) { try { sessionStorage.setItem('cc', v); } catch (e) {} }
       return v;
@@ -115,8 +118,9 @@
   function applyGeo() {
     var hiddenAny = {};
     for (var i = 0; i < pend.length; i++) {
-      var el = pend[i], hide = cc ? banned(el.getAttribute('data-ban').split(','), cc) : !local; // unknown country: fail closed in production, open on localhost
+      var el = pend[i], hide = cc ? banned(el.getAttribute('data-ban').split(','), cc) : false; // unknown country (lookup failed): show everything
       el.classList.toggle('geo-ok', !hide);
+      el.classList.toggle('geo-no', hide);
       if (hide) {
         var host = el.classList.contains('video-main') ? el.parentNode : el.parentNode.parentNode;
         var msg = host && host.querySelector('.geo-msg'); if (msg) msg.classList.add('on');

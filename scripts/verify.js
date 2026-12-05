@@ -28,7 +28,7 @@ for (const f of html) {
     ok(/BreadcrumbList/.test(s), rel + ' breadcrumbs');
     ok(/class="btn big live live-cta" href="https?:\/\/[^"]+" target="_blank" rel="nofollow sponsored/.test(s), rel + ' live CTA');
     titles.set(t, (titles.get(t) || 0) + 1); metas.set(d, (metas.get(d) || 0) + 1); tl.push(t.length); ml.push(d.length);
-    const desc = (/<p class="desc">([^<]*)<\/p>/.exec(s) || [])[1]; if (desc) wl.push(desc.split(/\s+/).length);
+    const desc = (/<p class="desc">((?:[^<]|<\/?strong>)*)<\/p>/.exec(s) || [])[1]; if (desc) wl.push(desc.split(/\s+/).length);
   }
   if (isModel) {
     nModel++; ok(/"@type":"Person"/.test(s), rel + ' Person ld');
@@ -47,13 +47,27 @@ for (const f of html) {
   }
 }
 
+// structured data: required properties per Google's documentation (scripts/validate-ld.js) + SEO baseline files
+{
+  const { validateHtml } = require('./validate-ld');
+  let ldErr = 0;
+  for (const f of html) { const rel = path.relative(root, f); if (rel === '404.html') continue; const r = validateHtml(fs.readFileSync(f, 'utf8'), rel); for (const e of r.errors) { ldErr++; ok(false, 'JSON-LD ' + e); } }
+  console.log(`structured data errors: ${ldErr}`);
+  for (const f of ['favicon.ico', 'assets/apple-touch-icon.png', 'assets/icon-512.png', 'assets/icon-192.png', '_headers', 'robots.txt', 'sitemap.xml']) ok(fs.existsSync(path.join(root, f)), 'missing ' + f);
+  const hd = fs.existsSync(path.join(root, '_headers')) ? fs.readFileSync(path.join(root, '_headers'), 'utf8') : '';
+  ok(/Strict-Transport-Security/.test(hd) && /X-Content-Type-Options/.test(hd) && /frame-ancestors/.test(hd) && /Rating: RTA/.test(hd), '_headers must carry HSTS, nosniff, frame-ancestors and the RTA Rating header');
+  let adult = 0, seen = 0;
+  for (const f of html) { const rel = path.relative(root, f); if (rel === '404.html') continue; seen++; const s = fs.readFileSync(f, 'utf8'); if (/<meta name="rating" content="adult">/.test(s) && /<meta name="rta" content="RTA-5042-1996-1400-1577-RTA">/.test(s) && /<html lang="en">/.test(s) && /name="viewport"/.test(s)) adult++; }
+  ok(adult === seen, `rating=adult + RTA + lang + viewport meta missing on ${seen - adult} pages`);
+}
+
 const hubWords = [];
 for (const f of html) {
   const rel = path.relative(root, f).replace(/\\/g, '/');
   if (!/^tag\/[^/]+\/index\.html$/.test(rel)) continue;
   const s = fs.readFileSync(f, 'utf8');
   const noindex = /<meta name="robots" content="noindex/.test(s);
-  const lead = (/<p class="lead">([^<]*)<\/p>/.exec(s) || [])[1] || '';
+  const lead = (/<p class="lead">((?:[^<]|<\/?strong>)*)<\/p>/.exec(s) || [])[1] || '';
   const wc = lead.trim() ? lead.trim().split(/\s+/).length : 0;
   const t = (/<title>([^<]*)<\/title>/.exec(s) || [])[1] || '';
   const d = (/<meta name="description" content="([^"]*)"/.exec(s) || [])[1] || '';
