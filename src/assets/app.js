@@ -126,6 +126,13 @@
         var msg = host && host.querySelector('.geo-msg'); if (msg) msg.classList.add('on');
       }
     }
+    // keep the number of visible cards constant: reveal spare cards for every banned one (no layout shift)
+    var fills = d.querySelectorAll('[data-fill]');
+    for (var g = 0; g < fills.length; g++) {
+      var slots = +fills[g].getAttribute('data-fill'), cards = fills[g].children, shown = 0, k;
+      for (k = 0; k < cards.length; k++) if (!cards[k].classList.contains('xtra') && !cards[k].classList.contains('geo-no')) shown++;
+      for (k = 0; k < cards.length && shown < slots; k++) if (cards[k].classList.contains('xtra') && !cards[k].classList.contains('geo-no')) { cards[k].classList.remove('xtra'); shown++; }
+    }
   }
   var geoP = geo().then(function (v) { cc = v; if (pend.length) applyGeo(); return v; });
 

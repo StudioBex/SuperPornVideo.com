@@ -352,7 +352,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
     affiliate: (m) => models.affiliateUrl(m, true),
-    related: (v) => Vd.related(dataBy[v.section || 'girls'], v, cfg.relatedCount),
+    related: (v, n) => Vd.related(dataBy[v.section || 'girls'], v, n || cfg.relatedCount),
     otherLive: (key) => online.filter((m) => m.key !== key).slice(0, 8),
   };
   const R = makeRenderer(ctx);

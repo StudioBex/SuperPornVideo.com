@@ -354,3 +354,13 @@ body.has-cta #back-top{bottom:160px}
   .side .tg .all{padding:2px 14px 12px;min-height:0;font-size:12.5px}
 }
 @media(min-width:1024px) and (max-width:1239px){.side{top:132px;max-height:calc(100vh - 144px)}}
+
+.thumb-block.xtra{display:none}
+
+/* ---------- tap targets (Lighthouse target-size, 44px on touch) ---------- */
+.logo{min-height:44px}
+.crumbs a{display:inline-flex;align-items:center;min-height:36px;padding:0 3px}
+.under-thumb a,.vmeta a,.desc a{padding:6px 0}
+.more-from a{display:flex;align-items:center;min-height:44px}
+.site-footer p a{display:inline-flex;align-items:center;min-height:40px;padding:0 6px}
+@media(max-width:767px){.crumbs a{min-height:44px}.site-footer p a{min-height:44px}}
