@@ -79,7 +79,7 @@ module.exports = function makeSectionPages(ctx, H) {
     const feat = D.featured.map((p) => profCard(p)).join('');
     const vids = D.videos.length ? `<h2 class="widget-title">${esc(S.crumb)} videos</h2>${H.videoGrid(D.videos.slice(0, 12))}` : '';
     const faq = faqBlock(k);
-    const body = `${cr.html}<h1>${esc(C.h1)}</h1>${intro}<h2 class="widget-title">${esc(S.crumb)} A-Z</h2><div class="az">${letterChips(k)}</div>${tagBlock}<h2 class="widget-title">Featured ${esc(S.crumb.toLowerCase())} profiles</h2><div class="grid">${feat}</div>${vids}${faq.html}${otherSections(k)}`;
+    const body = `${cr.html}<h1>${esc(C.h1)}</h1>${intro}<h2 class="widget-title">${esc(S.crumb)} A-Z</h2><div class="az">${letterChips(k)}</div>${tagBlock}<h2 class="widget-title">Featured ${esc(S.crumb.toLowerCase())} profiles</h2><div class="grid dense">${feat}</div>${vids}${faq.html}${otherSections(k)}`;
     const ld = [cr.ld,
       { '@context': 'https://schema.org', '@type': 'CollectionPage', name: C.h1, url: abs(`/${S.slug}/`), description: `${stats}.`, isPartOf: { '@type': 'WebSite', name: cfg.siteName, url: abs('/') },
         mainEntity: { '@type': 'ItemList', numberOfItems: total, itemListElement: D.featured.slice(0, 12).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(p.base), name: p.name })) } },
@@ -122,7 +122,7 @@ module.exports = function makeSectionPages(ctx, H) {
     const intro = page === 1 ? `<p class="desc">${esc(tagText(k, t, nOnline))}</p>` : '';
     const rel = (t.related || []).slice(0, 10).map((r) => `<a href="${ctx.secTagUrl(k, r.slug)}">${esc(r.name)}</a>`).join('');
     const vids = page === 1 && t.videos && t.videos.length ? `<h2 class="widget-title">${esc(h1)} videos</h2>${H.videoGrid(t.videos.slice(0, 12))}` : '';
-    const body = `${cr.html}<h1>${esc(h1)}${page > 1 ? ` – Page ${page}` : ''}</h1>${intro}<div class="grid">${list.map((p) => profCard(p)).join('')}</div>${pager(url, page, pages)}${vids}${rel && page === 1 ? `<h2 class="widget-title">Related ${esc(S.crumb)} tags</h2><div class="chips">${rel}</div>` : ''}<p class="desc"><a href="/${S.slug}/">All ${esc(S.plural)}</a> &middot; <a href="${ctx.letterUrl(k, 'A', 1)}">${esc(S.crumb)} A-Z</a></p>`;
+    const body = `${cr.html}<h1>${esc(h1)}${page > 1 ? ` – Page ${page}` : ''}</h1>${intro}<div class="grid dense">${list.map((p) => profCard(p)).join('')}</div>${pager(url, page, pages)}${vids}${rel && page === 1 ? `<h2 class="widget-title">Related ${esc(S.crumb)} tags</h2><div class="chips">${rel}</div>` : ''}<p class="desc"><a href="/${S.slug}/">All ${esc(S.plural)}</a> &middot; <a href="${ctx.letterUrl(k, 'A', 1)}">${esc(S.crumb)} A-Z</a></p>`;
     return layout({ path: url(page), title: title + (page > 1 ? ` - Page ${page}` : '') + ` | ${cfg.siteName}`, desc, body, cur: k, sec: k, ld: [cr.ld], noindex: !!t.thin });
   }
 

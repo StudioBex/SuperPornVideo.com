@@ -59,20 +59,18 @@ module.exports = function makeRenderer(ctx) {
   }
   const videoGrid = (list) => (list.length ? `<div class="grid">${list.map(videoCard).join('')}</div><p class="geo-msg">Some videos are hidden because they are not available in your country.</p>` : '<p>No videos yet.</p>');
 
-  function liveCard(m, i, big) {
+  function liveCard(m, i) {
     const badge = !m.online ? '<span class="badge off">OFFLINE</span>' : m.free ? '<span class="badge">LIVE</span>' : '<span class="badge show">IN SHOW</span>';
     const cn = countryName(m.country) === 'N/A' || m.country === 'N/A' ? '' : countryName(m.country);
-    const sub = [m.rating ? ICON.star + ' ' + m.rating.toFixed(1) : '', esc(cn)].filter(Boolean).join(' &middot; ');
     const age = parseInt(m.age, 10) >= 18 ? parseInt(m.age, 10) : 0;
     const ext = m.url.startsWith('http') ? ' target="_blank" rel="nofollow sponsored noopener"' : '';
-    const big896 = big && m.image && AWE_PIC.test(m.image) ? m.image : '';
-    const src = esc(big896 || m.thumb || '/assets/ph.svg');
-    const set = !big896 && m.image && m.thumb && AWE_PIC.test(m.image) ? ` srcset="${esc(m.thumb)} 320w, ${esc(m.image)} 896w" sizes="(min-width:1500px) 270px, (min-width:1024px) 22vw, (min-width:640px) 31vw, 48vw"` : '';
+    const src = esc(m.thumb || '/assets/ph.svg');
+    const set = m.image && m.thumb && AWE_PIC.test(m.image) ? ` srcset="${esc(m.thumb)} 320w, ${esc(m.image)} 896w" sizes="(min-width:1500px) 16vw, (min-width:1200px) 18vw, (min-width:900px) 23vw, (min-width:640px) 31vw, 50vw"` : '';
     const g = m.key && ctx.gallery && ctx.gallery.get(m.key);
     const alt2 = g && g[1] ? `<img class="alt" data-src="${esc(g[1].url)}" alt="" width="${g[1].w}" height="${g[1].h}" decoding="async" aria-hidden="true">` : '';
-    return `<article class="thumb-block mc"${banAttr(m.banned)}><a class="post-thumbnail" href="${esc(m.url)}"${ext}><img src="${src}"${set} alt="${esc(m.id)} live cam" width="${big896 ? 896 : 320}" height="${big896 ? 504 : 180}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}">${alt2}${badge}</a><header class="entry-header"><span class="title"><a href="${esc(m.url)}"${ext}>${esc(m.id)}</a>${age ? ` <small>${age}</small>` : ''}</span><div class="under-thumb"><span>${sub || 'Live cam'}</span></div></header><a class="go" href="${esc(m.aff)}" target="_blank" rel="nofollow sponsored noopener">${m.online ? 'Watch live' : 'Visit room'}</a></article>`;
+    return `<article class="thumb-block mc"${banAttr(m.banned)}><a class="post-thumbnail" href="${esc(m.url)}"${ext} title="${esc(m.id)} live cam"><img src="${src}"${set} alt="${esc(m.id)} live cam" width="320" height="180" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}">${alt2}${badge}<span class="ov"><span class="nm">${m.online ? '<i class="dot"></i>' : ''}<b>${esc(m.id)}</b>${age ? ` <small>${age}</small>` : ''}</span>${cn ? `<span class="ct">${esc(cn)}</span>` : ''}</span></a></article>`;
   }
-  const liveGrid = (list) => `<div class="grid">${list.map((m, i) => liveCard(m, i)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p>`;
+  const liveGrid = (list) => `<div class="grid dense">${list.map((m, i) => liveCard(m, i)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p>`;
 
   function pager(url, page, pages) {
     if (pages <= 1) return '';
@@ -122,6 +120,9 @@ module.exports = function makeRenderer(ctx) {
     const sample = flags.sample ? `<div class="sample">PREVIEW BUILD &mdash; ${esc(flags.sample)}</div>` : '';
     const dcats = data.cats.map((c) => `<a href="/category/${c.slug}/">${esc(c.name)}</a>`).join('');
     const bn = (k, t, h, ic, extra) => `<a href="${h}"${o.cur === k ? ' class="cur"' : ''}${extra || ''}>${ic}<span>${t}</span></a>`;
+    const secList = (ctx.sections || []).map((x) => `<li><a href="/${x.slug}/"${o.cur === x.key ? ' class="cur"' : ''}>${esc(x.nav)}</a></li>`).join('');
+    const catList = data.cats.map((c) => `<li><a href="/category/${c.slug}/"${c.slug === o.catSlug ? ' class="cur"' : ''}>${esc(c.name)}</a></li>`).join('');
+    const sidebar = `<aside class="side" aria-label="Browse"><details open class="sg"><summary>Sections</summary><ul><li><a href="${esc(liveHref)}"${liveAttr}><i class="dot"></i> Live now</a></li>${secList}</ul></details><details open class="sg"><summary>Category</summary><ul>${catList}</ul></details><details open class="sg tg"><summary>Popular tags</summary>${popularTags('span', o.sec)}</details></aside>`;
     const bottomNav = `<nav class="bnav" aria-label="Quick navigation">${bn('home', 'Home', '/', ICON.home)}${bn('girls', 'Models', '/cam-girls/', ICON.users)}<a class="go-live" href="${esc(liveHref)}"${liveAttr}><span class="pill">${ICON.cam}</span><span>Live</span></a>${bn('categories', 'Categories', '/categories/', ICON.grid)}<button type="button" id="menu-btn" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false">${ICON.menu}<span>Menu</span></button></nav>`;
     const drawer = `<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true"><div class="panel"><div class="grab"></div><div class="top"><h2>Menu</h2><button class="x" type="button" id="menu-x" aria-label="Close menu">&times;</button></div><nav class="nav" aria-label="Main">${nav.map(([k, t, h]) => `<a href="${h}">${t}<span aria-hidden="true">&rsaquo;</span></a>`).join('')}<a class="lv" href="${esc(liveHref)}"${liveAttr}><span class="dot"></span>&nbsp;&nbsp;Live Cams Now</a></nav><h3>Categories</h3><div class="chips">${dcats}</div><h3>Popular tags</h3><div class="chips">${(ctx.popularTags && ctx.popularTags.length ? ctx.popularTags : data.tags).slice(0, 16).map((t) => (ctx.tagSet.has(t.slug) ? `<a href="/tag/${t.slug}/">${esc(t.name)}</a>` : '')).join('')}</div></div></div>`;
     return `<!doctype html>
@@ -143,7 +144,7 @@ ${sample}<div class="wrap">
 <nav class="menu" aria-label="Main">${menu}</nav>
 <div class="hd-cta"><a class="btn live" href="${esc(liveHref)}"${liveAttr}><span class="dot"></span>Live Cams</a></div></div></header>
 ${pills(o.catSlug, liveHref, liveAttr, o.sec)}
-<div class="site-content"><main class="main">${o.body}</main></div>
+<div class="site-content">${sidebar}<main class="main">${o.body}</main></div>
 <section class="pop-tags">${popularTags('h3', o.sec)}</section>
 <footer class="site-footer">
 <p class="pt">Partners:</p><p><a href="${esc(ctx.genericLive)}" target="_blank" rel="nofollow sponsored noopener">LiveJasmin</a></p>
@@ -179,7 +180,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
 
   function home(pageList, sort, page, pages, liveStrip, featured) {
     const url = (n) => archiveUrl('/', sort, n);
-    const strip = liveStrip.length ? `<div class="strip-wrap"><div class="sec-head"><h2 class="widget-title">Live Cam Girls Online Now</h2><a class="more" href="${live.enabled ? '/live/' : ctx.genericLive}">More live cams &raquo;</a></div><div class="live-strip">${liveStrip.map((m, i) => liveCard(m, i, true)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p></div>` : '';
+    const strip = liveStrip.length ? `<div class="strip-wrap"><div class="sec-head"><h2 class="widget-title">Live Cam Girls Online Now</h2><a class="more" href="${live.enabled ? '/live/' : ctx.genericLive}">All live cams &raquo;</a></div><div class="grid dense live-grid" id="live-grid" data-slots="${liveStrip.length}">${liveStrip.map((m, i) => liveCard(m, i)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p><div class="more-wrap"><button class="btn big ghost" id="live-more" type="button" hidden>Show more live models</button></div></div>` : '';
     const feat = featured.length ? `<h2 class="widget-title">Featured Videos</h2><div class="grid">${featured.map(videoCard).join('')}</div>` : '';
     const body = `<h1 class="t" style="margin:0 0 4px">${page > 1 ? 'Free Cam Girl Videos &amp; Live Cams' : 'Free Cam Porn Videos &amp; Live Sex Cams'}</h1>${strip}${feat}<h2 class="widget-title">Newest Cam Girl Videos</h2>${filterTabs('/', sort, data.sorts)}${videoGrid(pageList)}${pager(url, page, pages)}<p class="lead" style="margin-top:22px">${esc(cfg.siteName)} is a free cam girl tube: ${data.videos.length.toLocaleString('en')} recorded cam videos in ${data.cats.length} categories${live.enabled ? ', plus live webcam girls online right now' : ''}.</p>`;
     const site = { '@context': 'https://schema.org', '@type': 'WebSite', '@id': abs('/') + '#website', name: cfg.siteName, alternateName: cfg.domain, url: abs('/'), inLanguage: 'en', publisher: { '@id': abs('/') + '#organization' }, potentialAction: { '@type': 'SearchAction', target: abs('/search/') + '?q={q}', 'query-input': 'required name=q' } };

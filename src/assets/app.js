@@ -158,6 +158,32 @@
     });
   }
 
+  /* ---- home: online models in random order on every visit (list from /live-home.json), server HTML is the stable fallback ---- */
+  var lg = d.getElementById('live-grid');
+  if (lg) {
+    var lm = d.getElementById('live-more'), step = lg.children.length || 24, list = [], shown = 0;
+    var card = function (e) {
+      var ext = /^https?:/.test(e[1]) ? ' target="_blank" rel="nofollow sponsored noopener"' : '';
+      var set = e[3] && e[2] ? ' srcset="' + esc(e[2]) + ' 320w, ' + esc(e[3]) + ' 896w" sizes="(min-width:1500px) 16vw, (min-width:1200px) 18vw, (min-width:900px) 23vw, (min-width:640px) 31vw, 50vw"' : '';
+      return '<article class="thumb-block mc"><a class="post-thumbnail" href="' + esc(e[1]) + '"' + ext + ' title="' + esc(e[0]) + ' live cam"><img src="' + esc(e[2] || e[3] || '/assets/ph.svg') + '"' + set + ' alt="' + esc(e[0]) + ' live cam" width="320" height="180" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/ph.svg\'"><span class="badge' + (e[9] ? '' : ' show') + '">' + (e[9] ? 'LIVE' : 'IN SHOW') + '</span><span class="ov"><span class="nm"><i class="dot"></i><b>' + esc(e[0]) + '</b>' + (e[4] ? ' <small>' + e[4] + '</small>' : '') + '</span>' + (e[5] ? '<span class="ct">' + esc(e[5]) + '</span>' : '') + '</span></a></article>';
+    };
+    var paint = function (from, n) {
+      var html = ''; for (var i = from; i < Math.min(list.length, from + n); i++) html += card(list[i]);
+      return html;
+    };
+    Promise.all([fetch('/live-home.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }), geoP]).then(function (res) {
+      var all = res[0] || []; if (all.length < 4) return;
+      list = all.filter(function (e) { return !(e[8] && cc && banned(e[8].split(','), cc)); });
+      for (var i = list.length - 1; i > 0; i--) { var k = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[k]; list[k] = t; }
+      if (list.length < step) return;
+      lg.innerHTML = paint(0, step); shown = step;       // same number of cards as the server fallback: no layout shift
+      if (lm && list.length > shown) {
+        lm.hidden = false;
+        lm.addEventListener('click', function () { lg.insertAdjacentHTML('beforeend', paint(shown, step)); shown += step; if (shown >= list.length) lm.hidden = true; });
+      }
+    });
+  }
+
   /* ---- search ---- */
   var input = d.getElementById('q'), box = d.getElementById('sugg'), idx = null;
   function load() { return idx ? Promise.resolve(idx) : fetch('/search.json').then(function (r) { return r.json(); }).then(function (j) { idx = j; return j; }); }
