@@ -94,21 +94,24 @@ module.exports = function makeModelSeo(ctx, H) {
   // ---- gallery -------------------------------------------------------------------------------------------------------------------
   function altFor(f, g, i) {
     const N = f.name;
+    if (g.a) return g.a;
     const t = (g.l >= 2 ? f.nudeTags : f.tags).slice(0, 2).join(' and ');
     if (g.l >= 2) return `${N} nude pic ${i + 1}${t ? ': ' + t : ''} on sex cam`;
     if (g.l === 1) return `${N} lingerie sex cam photo ${i + 1}${t ? ': ' + t : ''}`;
     return `${N} cam photo ${i + 1}`;
   }
+  // The main photo (gallery[0], rank 1) is shown at the top of the profile; this block shows the other photos, most revealing first.
   function gallery(f, p, ph) {
-    if (!f.gal.length) return '';
-    const nudePics = f.nudeLevel >= 2;
-    const imgs = f.gal.map((g, i) => `<figure class="gal-item"><img src="${esc(g.url)}" alt="${esc(altFor(f, g, i))}" width="${g.w}" height="${g.h}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}"><figcaption class="sr">${esc(altFor(f, g, i))}</figcaption></figure>`).join('');
+    const rest = f.gal.slice(1);
+    if (!rest.length) return '';
+    const nudePics = rest.some((g) => g.l >= 2);
+    const imgs = rest.map((g, k) => { const i = k + 1; return `<figure class="gal-item"><img src="${esc(g.url)}" alt="${esc(altFor(f, g, i))}" width="${g.w}" height="${g.h}" loading="lazy" decoding="async" onerror="${ph}"><figcaption class="sr">${esc(altFor(f, g, i))}</figcaption></figure>`; }).join('');
     return `<h2 class="widget-title">${esc(f.name)} ${nudePics ? 'Nude Pics &amp; Photos' : 'Sex Cam Photos'} (${f.gal.length})</h2><div class="gal">${imgs}</div>`;
   }
   function sitemapImages(f, mainPic) {
     const out = f.gal.map((g, i) => ({ loc: g.url, title: altFor(f, g, i) }));
     if (!out.length && mainPic && /^https?:/.test(mainPic)) out.push({ loc: mainPic, title: `${f.name} profile photo` });
-    return out.slice(0, 20);
+    return out.slice(0, 12);
   }
 
   // ---- FAQ -----------------------------------------------------------------------------------------------------------------------

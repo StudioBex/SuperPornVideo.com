@@ -19,8 +19,8 @@ function load(file) {
   const map = new Map();
   for (const [key, list] of Object.entries(raw || {})) {
     if (!Array.isArray(list)) continue;
-    const photos = list.filter((x) => x && typeof x.f === 'string' && /^[\w.\-]+$/.test(x.f)).slice(0, 24)
-      .map((x) => ({ url: `${base}/${encodeURIComponent(key)}/${x.f}`, l: Math.min(3, Math.max(0, x.l | 0)), w: x.w | 0 || 1200, h: x.h | 0 || 800 }));
+    const photos = list.filter((x) => x && typeof x.f === 'string' && /^[\w.\-]+$/.test(x.f)).slice(0, 12)
+      .map((x) => ({ url: `${base}/models/${encodeURIComponent(key)}/${x.f}`, l: Math.min(3, Math.max(0, x.l | 0)), w: x.w | 0 || 1200, h: x.h | 0 || 800, a: typeof x.a === 'string' ? x.a.slice(0, 160) : '' }));
     if (photos.length) map.set(key, photos);
   }
   return map;

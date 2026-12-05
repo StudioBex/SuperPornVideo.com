@@ -169,3 +169,5 @@ svg.i{width:1em;height:1em;fill:currentColor;vertical-align:-.12em}
 .faq details{border:1px solid #ddd;border-radius:3px;margin:0 0 6px;padding:8px 12px;background:#fff}.faq summary{cursor:pointer;font-weight:700}.faq p{margin:8px 0 2px}
 .rel-links{list-style:none;margin:10px 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
 .more-from{margin:8px 0}
+
+.main-photo{max-width:420px;margin:0 0 14px}.main-photo img{width:100%;height:auto;display:block;border-radius:3px;background:#2a2a2a}
