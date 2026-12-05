@@ -28,6 +28,7 @@ const OUT = path.resolve(cfg.outDir);
 const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|lolita|incest|daddy|petite girl|little/i;
 let thinPages = 0;
 const written = [];
+const videoRich = [];                     // entries of sitemap-video-rich.xml (Google video sitemap), filled by the renderer
 const sitemapImages = new Map();          // urlPath -> [{loc,title}] filled by the renderer, written as <image:image> in the sitemaps                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
 let fileCount = 0;
 
@@ -261,7 +262,9 @@ fs.rmSync(OUT, { recursive: true, force: true });
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
     catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
     letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify, popularTags,
-    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages, gallery: gallery.load(),
+    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages, gallery: gallery.load(), videoRich,
+    // public AWE tube-player page (an HTML page, allowed to be public by the owner/AWE); the key only ever comes from the AWE_VIDEO_KEY build variable
+    embedUrl: (v) => (v.awe && cfg.videoKey ? new URL(cfg.videoBase).origin + '/tube-player/?' + new URLSearchParams({ psid: cfg.psId, pstool: cfg.playerPsTool, accessKey: cfg.videoKey, site: 'jsm', psprogram: 'VPAPI', contentHash: v.id, primaryColor: '#1263c7', labelColor: '#212121', disableOverlayClick: '0', embedTool: '1' }).toString() : ''),
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
     affiliate: (m) => models.affiliateUrl(m, true),
@@ -374,6 +377,13 @@ fs.rmSync(OUT, { recursive: true, force: true });
       write(name, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` + chunk.map((e) => smEntry(e, sitemapImages.get(e[0]))).join('\n') + `\n</urlset>\n`);
       smIndex.push([name, chunk.map((e) => e[1] || todayIso).sort().pop()]);
     }
+  }
+  // Google video sitemap (player_loc = public AWE tube-player page). Needs AWE_VIDEO_KEY at build time, otherwise it is skipped.
+  const xt = (t, n) => esc(String(t || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n));
+  for (let i = 0, n = 1; i < videoRich.length; i += 20000, n++) {
+    const chunk = videoRich.slice(i, i + 20000), name = `sitemap-video-rich${videoRich.length > 20000 ? '-' + n : ''}.xml`;
+    write(name, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n` + chunk.map((e) => `<url><loc>${esc(cfg.origin + e.url)}</loc><video:video><video:thumbnail_loc>${esc(e.thumb)}</video:thumbnail_loc><video:title>${xt(e.title, 100)}</video:title><video:description>${xt(e.desc, 2000)}</video:description>${e.content ? `<video:content_loc>${esc(e.content)}</video:content_loc>` : ''}<video:player_loc>${esc(e.player)}</video:player_loc>${e.dur >= 1 && e.dur <= 28800 ? `<video:duration>${Math.round(e.dur)}</video:duration>` : ''}${e.date ? `<video:publication_date>${esc(e.date)}</video:publication_date>` : ''}<video:family_friendly>no</video:family_friendly>${e.bans.length ? `<video:restriction relationship="deny">${esc(e.bans.join(' '))}</video:restriction>` : ''}<video:requires_subscription>no</video:requires_subscription><video:live>no</video:live>${e.tags.map((t) => `<video:tag>${xt(t, 60)}</video:tag>`).join('')}</video:video></url>`).join('\n') + `\n</urlset>\n`);
+    smIndex.push([name, todayIso]);
   }
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` + smIndex.map(([f, lm]) => `<sitemap><loc>${esc(cfg.origin + '/' + f)}</loc><lastmod>${lm}</lastmod></sitemap>`).join('\n') + `\n</sitemapindex>\n`);
   write('robots.txt', flags.noindex ? `# SAMPLE BUILD - not indexable\nUser-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: ${cfg.origin}/sitemap.xml\n`);

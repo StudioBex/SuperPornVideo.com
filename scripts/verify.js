@@ -73,12 +73,21 @@ const smIdx = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
 const subs = [...smIdx.matchAll(/<loc>https:\/\/[^/]+\/([^<]+)<\/loc>/g)].map((m) => m[1]);
 ok(/<sitemapindex/.test(smIdx) && subs.length > 0, 'sitemap.xml must be a sitemap index');
 let sm = '';
-for (const f of subs) { ok(fs.existsSync(path.join(root, f)), 'sitemap file missing ' + f); sm += fs.readFileSync(path.join(root, f), 'utf8'); }
+for (const f of subs) { ok(fs.existsSync(path.join(root, f)), 'sitemap file missing ' + f); if (!/^sitemap-video-rich/.test(f)) sm += fs.readFileSync(path.join(root, f), 'utf8'); }   // video-rich repeats the video URLs on purpose
 const urls = [...sm.matchAll(/<url><loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 for (const u of urls) ok(exists(u), 'sitemap URL missing file ' + u);
 ok(/<lastmod>/.test(sm), 'sitemap lastmod');
 ok(/<image:loc>https:\/\//.test(sm), 'sitemap has no image:image entries');
 ok(new Set(urls).size === urls.length, 'duplicate URLs in sitemaps');
+const vr = subs.filter((f) => /^sitemap-video-rich/.test(f));
+let nVideoRich = 0;
+for (const f of vr) {
+  const x = fs.readFileSync(path.join(root, f), 'utf8');
+  ok(/xmlns:video="http:\/\/www\.google\.com\/schemas\/sitemap-video\/1\.1"/.test(x), f + ' video namespace');
+  const entries = x.split('<url>').slice(1); nVideoRich += entries.length;
+  for (const e of entries) ok(/<video:thumbnail_loc>https:/.test(e) && /<video:title>[^<]+<\/video:title>/.test(e) && /<video:description>[^<]+<\/video:description>/.test(e) && /<video:player_loc>https:\/\/[^<]+<\/video:player_loc>/.test(e), f + ' incomplete <video:video> entry');
+}
+console.log(`video sitemap entries: ${nVideoRich}`);
 ok(urls.length < 49000 * subs.length, 'sitemap too large');
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
 const pre = /Disallow: \/\s*$/m.test(robots);
