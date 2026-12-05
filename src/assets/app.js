@@ -171,13 +171,13 @@
   var lg = d.getElementById('live-grid');
   if (lg) {
     var lm = d.getElementById('live-more'), step = lg.children.length || 24, list = [], shown = 0;
-    var card = function (e) {
+    var card = function (e, eager) {
       var ext = /^https?:/.test(e[1]) ? ' target="_blank" rel="nofollow sponsored noopener"' : '';
       var set = e[3] && e[2] ? ' srcset="' + esc(e[2]) + ' 320w, ' + esc(e[3]) + ' 896w" sizes="(min-width:1500px) 16vw, (min-width:1200px) 18vw, (min-width:900px) 23vw, (min-width:640px) 31vw, 50vw"' : '';
-      return '<article class="thumb-block mc"><a class="post-thumbnail" href="' + esc(e[1]) + '"' + ext + ' title="' + esc(e[0]) + ' live cam"><img src="' + esc(e[2] || e[3] || '/assets/ph.svg') + '"' + set + ' alt="' + esc(e[0]) + ' live cam" width="320" height="180" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'/assets/ph.svg\'"><span class="badge' + (e[9] ? '' : ' show') + '">' + (e[9] ? 'LIVE' : 'IN SHOW') + '</span><span class="ov"><span class="nm"><i class="dot"></i><b>' + esc(e[0]) + '</b>' + (e[4] ? ' <small>' + e[4] + '</small>' : '') + '</span>' + (e[5] ? '<span class="ct">' + esc(e[5]) + '</span>' : '') + '</span></a></article>';
+      return '<article class="thumb-block mc"><a class="post-thumbnail" href="' + esc(e[1]) + '"' + ext + ' title="' + esc(e[0]) + ' live cam"><img src="' + esc(e[2] || e[3] || '/assets/ph.svg') + '"' + set + ' alt="' + esc(e[0]) + ' live cam" width="320" height="180" data-f="' + esc(e[2] || e[3] || '/assets/ph.svg') + '"' + (eager ? '' : ' loading="lazy"') + ' decoding="async" onerror="var i=this;if(i.srcset){i.removeAttribute(\'srcset\');i.onerror=function(){i.onerror=null;i.src=\'/assets/ph.svg\'};i.src=i.getAttribute(\'data-f\')}else{i.onerror=null;i.src=\'/assets/ph.svg\'}"><span class="badge' + (e[9] ? '' : ' show') + '">' + (e[9] ? 'LIVE' : 'IN SHOW') + '</span><span class="ov"><span class="nm"><i class="dot"></i><b>' + esc(e[0]) + '</b>' + (e[4] ? ' <small>' + e[4] + '</small>' : '') + '</span>' + (e[5] ? '<span class="ct">' + esc(e[5]) + '</span>' : '') + '</span></a></article>';
     };
     var paint = function (from, n) {
-      var html = ''; for (var i = from; i < Math.min(list.length, from + n); i++) html += card(list[i]);
+      var html = ''; for (var i = from; i < Math.min(list.length, from + n); i++) html += card(list[i], from === 0);
       return html;
     };
     Promise.all([fetch('/live-home.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }), geoP]).then(function (res) {

@@ -34,6 +34,8 @@ module.exports = function makeRenderer(ctx) {
   const abs = (p) => cfg.origin + p;
   const ORG_LD = () => ({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs('/') + '#organization', name: cfg.siteName, url: abs('/'), logo: { '@type': 'ImageObject', url: abs('/assets/icon-512.png'), width: 512, height: 512 }, email: cfg.contactEmail, description: `${cfg.siteName} is a free cam girl tube with recorded webcam shows and links to the same models' live rooms on LiveJasmin.` });
   const ph = "this.onerror=null;this.src='/assets/ph.svg'";
+  // cards with srcset: if the chosen candidate fails, drop srcset and fall back to the small thumb, then to the placeholder
+  const phs = "var i=this;if(i.srcset){i.removeAttribute('srcset');i.onerror=function(){i.onerror=null;i.src='/assets/ph.svg'};i.src=i.getAttribute('data-f')}else{i.onerror=null;i.src='/assets/ph.svg'}";
   const banAttr = (list) => (list && list.length ? ` data-ban="${esc(list.join(','))}"` : '');
   const num = (n) => String(n);
   // AWE profile pictures exist in several sizes (320x180, 896x504, 1024x576, 1600x900 verified on the CDN): build a srcset from the 896x504 URL
@@ -68,7 +70,7 @@ module.exports = function makeRenderer(ctx) {
     const set = m.image && m.thumb && AWE_PIC.test(m.image) ? ` srcset="${esc(m.thumb)} 320w, ${esc(m.image)} 896w" sizes="(min-width:1500px) 16vw, (min-width:1200px) 18vw, (min-width:900px) 23vw, (min-width:640px) 31vw, 50vw"` : '';
     const g = m.key && ctx.gallery && ctx.gallery.get(m.key);
     const alt2 = g && g[1] ? `<img class="alt" data-src="${esc(g[1].url)}" alt="" width="${g[1].w}" height="${g[1].h}" decoding="async" aria-hidden="true">` : '';
-    return `<article class="thumb-block mc"${banAttr(m.banned)}><a class="post-thumbnail" href="${esc(m.url)}"${ext} title="${esc(m.id)} live cam"><img src="${src}"${set} alt="${esc(m.id)} live cam" width="320" height="180" ${i < 4 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="${ph}">${alt2}${badge}<span class="ov"><span class="nm">${m.online ? '<i class="dot"></i>' : ''}<b>${esc(m.id)}</b>${age ? ` <small>${age}</small>` : ''}</span>${cn ? `<span class="ct">${esc(cn)}</span>` : ''}</span></a></article>`;
+    return `<article class="thumb-block mc"${banAttr(m.banned)}><a class="post-thumbnail" href="${esc(m.url)}"${ext} title="${esc(m.id)} live cam"><img src="${src}"${set} alt="${esc(m.id)} live cam" width="320" height="180" data-f="${src}" ${i < 4 ? 'fetchpriority="high"' : i < 12 ? '' : 'loading="lazy"'} decoding="async" onerror="${phs}">${alt2}${badge}<span class="ov"><span class="nm">${m.online ? '<i class="dot"></i>' : ''}<b>${esc(m.id)}</b>${age ? ` <small>${age}</small>` : ''}</span>${cn ? `<span class="ct">${esc(cn)}</span>` : ''}</span></a></article>`;
   }
   const liveGrid = (list) => `<div class="grid dense">${list.map((m, i) => liveCard(m, i)).join('')}</div><p class="geo-msg">Some performers are hidden because they are not available in your country.</p>`;
 
