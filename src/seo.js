@@ -219,4 +219,47 @@ function modelMeta(p, ctx) {
     `Free streaming, updated regularly.`, `Join the live room in one click.`, `No sign-up needed to browse.`, `Browse the related categories for more.`], 140, 160);
 }
 
-module.exports = { videoTitle, videoMeta, videoText, videoAlt, categoryText, categoryMeta, tagText, tagMeta, modelText, modelTitle, modelMeta, themes, adj, dur, durShort };
+// ---- profile pages (models taken from the central DB; most are offline when the page is built) ----
+const art = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+const where = (c) => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c); } catch (e) { return c; } };
+function profileTitle(pr) {
+  const n = pr.name, l = pr.catLabel;
+  return pick([`${n} – ${l} Profile, Photos & Live Chat`, `${n}: ${l} Bio, Photos & Live Room`, `${n} Live Cam – Profile & Chat Room`, `${n} ${l} – Photos, Bio & Online Status`, `${n} on LiveJasmin – ${l} Profile & Live Chat`], pr.key, 'pt');
+}
+function profileMeta(pr) {
+  const n = pr.name, w = pr.country ? where(pr.country) : '', t = pr.tags.slice(0, 3);
+  const facts = [pr.age ? pr.age + ' years old' : '', pr.eth ? pr.eth : '', w ? 'from ' + w : ''].filter(Boolean);
+  const first = pick([
+    `${n} is ${art(pr.noun)} ${pr.noun}${facts.length ? ' (' + facts.join(', ') + ')' : ''} on LiveJasmin.`,
+    `Profile of ${n}, ${art(pr.noun)} ${pr.noun}${w ? ' from ' + w : ''}${pr.age ? ', ' + pr.age : ''}: photos, bio and live room.`,
+    `Meet ${n}, ${art(pr.noun)} ${pr.noun}${pr.eth ? ' (' + pr.eth + ')' : ''} you can watch live on LiveJasmin.`,
+  ], pr.key, 'pm1');
+  return metaFit([first,
+    t.length ? pick([`Interests: ${join(t)}.`, `Into ${join(t)}.`, `Tagged ${join(t)}.`], pr.key, 'pm2') : pick(['See the photos and read the bio.', 'Photos and bio inside.'], pr.key, 'pm2'),
+    pick([`Visit ${n} when online or get notified.`, `Open the room when ${n} is online.`, `Get an alert when ${n} is back online.`], pr.key, 'pm3'),
+    `No sign-up needed to browse.`, `Photos, bio and the live room in one place.`, `Free to browse on SuperPornVideo.`, `Updated regularly.`, `See similar models below.`, `Works on mobile.`], 140, 160);
+}
+function profileText(pr, nVideos) {
+  const n = pr.name, w = pr.country ? where(pr.country) : '', t = pr.tags.slice(0, 5);
+  const S = [];
+  S.push(pick([
+    `${n} is ${art(pr.noun)} ${pr.noun}${w ? ' broadcasting from ' + w : ''}${pr.age ? ' and listed as ' + pr.age + ' years old' : ''}.`,
+    `Meet ${n}, ${art(pr.noun)} ${pr.noun} with a profile on LiveJasmin${w ? ', based in ' + w : ''}${pr.age ? ' (age ' + pr.age + ')' : ''}.`,
+    `This page is the profile of ${n}${w ? ' from ' + w : ''}, ${art(pr.noun)} ${pr.noun} who streams on LiveJasmin.`,
+  ], pr.key, 'px1'));
+  const look = [pr.eth && pr.eth + ' ethnicity', pr.hair && pr.hair.toLowerCase() + ' hair', pr.eyes && pr.eyes.toLowerCase() + ' eyes', pr.build && pr.build.toLowerCase() + ' build'].filter(Boolean);
+  if (look.length) S.push(pick([`The profile lists ${join(look)}.`, `Looks: ${join(look)}.`, `On the profile you will find ${join(look)}.`], pr.key, 'px2'));
+  if (pr.langs.length) S.push(pick([`${n} chats in ${join(pr.langs.slice(0, 4).map(cap1))}.`, `Languages spoken: ${join(pr.langs.slice(0, 4).map(cap1))}.`], pr.key, 'px3'));
+  if (t.length) S.push(pick([`Interests and willingness listed: ${join(t)}.`, `Expect a show with ${join(t)}.`, `Fans of ${join(t)} tend to enjoy this room.`], pr.key, 'px4'));
+  if (pr.rating) S.push(pick([`Members rate the show ${pr.rating.toFixed(1)} out of 5.`, `The current member rating is ${pr.rating.toFixed(2)} / 5.`], pr.key, 'px5'));
+  if (nVideos) S.push(`${nVideos === 1 ? 'One saved recording' : nVideos + ' saved recordings'} of ${n} ${nVideos === 1 ? 'is' : 'are'} listed below.`);
+  S.push(pick([`Here you can see ${n}'s profile photo and bio, check the details above and jump to the live room with one click.`, `The photo, bio and facts on this page come straight from ${n}'s LiveJasmin profile, so you know what to expect before you open the room.`, `Use this profile to look ${n} up quickly: photo, bio, languages and interests are listed on one page.`], pr.key, 'px0'));
+  S.push(pick([
+    `${n} is not online every hour, so use the button to open the LiveJasmin room and tap Notify me; you get a message as soon as ${n} starts a show.`,
+    `If ${n} is offline right now, the room still opens on LiveJasmin where you can follow ${n} and get notified about the next live show.`,
+    `Check back here or open the room directly: when ${n} is online the status above switches to live within half an hour.`,
+  ], pr.key, 'px6'));
+  return S.join(' ');
+}
+
+module.exports = { profileTitle, profileMeta, profileText, videoTitle, videoMeta, videoText, videoAlt, categoryText, categoryMeta, tagText, tagMeta, modelText, modelTitle, modelMeta, themes, adj, dur, durShort };

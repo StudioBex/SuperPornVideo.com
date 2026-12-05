@@ -15,11 +15,12 @@ const feed = require('./src/feed');
 const mockLive = require('./src/mock');
 const mockVideos = require('./src/mock-videos');
 const models = require('./src/models');
+const profiles = require('./src/profiles');
 const Vd = require('./src/videos');
 const seo = require('./src/seo');
 const aweVideos = require('./src/awevideos');
 const makeRenderer = require('./src/render');
-const { esc, slugify } = require('./src/util');
+const { esc, slugify, hash: hashOf } = require('./src/util');
 
 const OUT = path.resolve(cfg.outDir);
 // profile tags are shown as text: drop anything that hints at minors / step-family / school roleplay
@@ -84,17 +85,25 @@ async function main() {
   const liveByKey = new Map();
   for (const m of all) { if (!m.key) continue; liveByKey.set(m.key, m); getPerson(m.key, m.id, models.personSlug(m.id)).live = m; }
 
-  const profiles = new Map(Vd.loadModels().map((m) => [m.key, m]));
-  for (const p of people.byKey.values()) { const pr = profiles.get(p.key); p.tags = pr && pr.tags ? pr.tags.filter((t) => t.length < 28 && !SENSITIVE.test(t)).slice(0, 8) : []; p.photo = pr && pr.photo ? Vd.thumbUrl(pr.photo) : ''; }
+  // every model of the central DB (online or offline) gets a profile; the live feed only adds the status
+  const profs = profiles.load();
+  for (const pr of profs) { const p = getPerson(pr.key, pr.name, models.personSlug(pr.name)); p.prof = pr; }
+  let fromLiveN = 0;
+  for (const m of all) { const p = people.byKey.get(m.key); if (p && !p.prof) { const pr = profiles.fromLive(m); if (pr) { p.prof = pr; fromLiveN++; } } }
+  console.log(`[build] profiles from data/models-all.json: ${profs.length} (${profs.filter((x) => x.rich).length} with feed data) + ${fromLiveN} live models not in the DB yet`);
+  const profiles0 = new Map(Vd.loadModels().map((m) => [m.key, m]));
+  for (const p of people.byKey.values()) { const pr = profiles0.get(p.key); p.tags = pr && pr.tags ? pr.tags.filter((t) => t.length < 28 && !SENSITIVE.test(t)).slice(0, 8) : []; p.photo = pr && pr.photo ? Vd.thumbUrl(pr.photo) : ''; }
   const V = data.videos.length;
   const minTag = V < 500 ? 1 : cfg.minTagVideos;
-  const plan = { fp: cfg.filterPages, maxTags: cfg.maxTagPages, minActor: cfg.minActorVideos, liveOnly: cfg.maxLiveOnlyPages };
+  const plan = { fp: cfg.filterPages, maxTags: cfg.maxTagPages, minActor: cfg.minActorVideos, liveOnly: cfg.maxLiveOnlyPages, profBio: false, profMax: Infinity };
   const selectTags = (pl) => data.tags.filter((t) => t.videos.length >= minTag).slice(0, pl.maxTags);
   const personPages = (pl) => {
     const out = []; let lo = 0;
     const list = [...people.byKey.values()].sort((a, b) => (b.videos.length - a.videos.length) || ((b.live && b.live.online) - (a.live && a.live.online)) || a.name.localeCompare(b.name));
+    let po = 0;
     for (const p of list) {
       if (p.videos.length && p.videos.length >= pl.minActor) out.push(p);
+      else if (p.prof && p.prof.rich && !p.videos.length && (!pl.profBio || p.prof.bio) && po < pl.profMax) { out.push(p); po++; }
       else if (p.live && !p.videos.length && lo < pl.liveOnly) { out.push(p); lo++; }
       else if (p.live && p.videos.length) out.push(p);
     }
@@ -108,13 +117,15 @@ async function main() {
     n += arch(V) - 1;                                         // main archive (page 1 of latest is the home page, counted in misc)
     for (const c of data.cats) n += arch(c.videos.length);
     for (const t of selectTags(pl)) n += pagesOf(t.videos.length, ps);
-    for (const p of personPages(pl)) n += pagesOf(p.videos.length, ps);
+    const pp = personPages(pl); for (const p of pp) n += pagesOf(p.videos.length, ps);
+    n += Math.ceil(pp.length / 200) + 30;                    // A-Z listing pages (/models/<letter>/)
     if (liveMode !== 'off') n += pagesOf(all.length, lps) + liveCats.reduce((s, c) => s + pagesOf(all.filter((m) => m.catSlug === c.slug).length, lps), 0);
     return n;
   }
   const est0 = countFiles(plan);
   const steps = [() => plan.fp > 2 && (plan.fp = 2), () => plan.fp > 1 && (plan.fp = 1), () => plan.maxTags > 400 && (plan.maxTags = 400), () => plan.minActor < 2 && (plan.minActor = 2),
-    () => plan.maxTags > 100 && (plan.maxTags = 100), () => plan.minActor < 3 && (plan.minActor = 3), () => plan.minActor < 5 && (plan.minActor = 5)];
+    () => plan.maxTags > 100 && (plan.maxTags = 100), () => plan.minActor < 3 && (plan.minActor = 3), () => plan.minActor < 5 && (plan.minActor = 5),
+    () => !plan.profBio && (plan.profBio = true), () => plan.profMax > 2500 && (plan.profMax = 2500)];   // last resort: keep profiles with a bio, then cap the rest
   let est = est0;
   for (const s of steps) { if (est <= cfg.fileBudget) break; if (s()) est = countFiles(plan); }
   console.log(`[build] file plan: ~${est0} files${est !== est0 ? ` -> trimmed to ~${est} (FILTER_PAGES=${plan.fp}, tags<=${plan.maxTags}, min videos per model page=${plan.minActor})` : ''} (budget ${cfg.fileBudget}; Workers Free limit 20000)`);
@@ -131,6 +142,31 @@ async function main() {
   }
   for (const m of all) { const p = people.byKey.get(m.key); m.url = p && p.page ? `/cam-girls/${p.slug}/` : m.aff; }
   people.pages.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
+  // A-Z listing + related models (stable, no randomness: a rebuild never reshuffles)
+  const LPAGE = 200;
+  const letterOf = (p) => { const c = p.name.trim()[0] || '#'; return /[a-z]/i.test(c) ? c.toUpperCase() : '#'; };
+  const letterMap = new Map();
+  for (const p of people.pages) { const k = letterOf(p); if (!letterMap.has(k)) letterMap.set(k, []); letterMap.get(k).push(p); }
+  const letters = [...letterMap.keys()].sort((a, b) => (a === '#') - (b === '#') || a.localeCompare(b)).map((k) => ({ k, n: letterMap.get(k).length, list: letterMap.get(k) }));
+  const letterUrl = (k, n) => `/models/${k === '#' ? '0' : k.toLowerCase()}/` + (n > 1 ? `page/${n}/` : '');
+  const byCat = new Map();
+  for (const p of people.pages) if (p.prof && (p.prof.thumb || (p.live && p.live.thumb))) { const c = p.prof.cat; if (!byCat.has(c)) byCat.set(c, []); byCat.get(c).push(p); }
+  const onlineByCat = new Map();
+  for (const m of online) { const p = people.byKey.get(m.key); if (p && p.page && p.prof) { const c = p.prof.cat; if (!onlineByCat.has(c)) onlineByCat.set(c, []); onlineByCat.get(c).push(p); } }
+  const takeFrom = (arr, k, n, stride, skip) => { const out = []; if (!arr || !arr.length) return out; let i = hashOf(k) % arr.length; for (let t = 0; t < arr.length && out.length < n; t++, i = (i + stride) % arr.length) if (arr[i] !== skip && !out.includes(arr[i])) out.push(arr[i]); return out; };
+  const relatedPeople = (p) => {
+    const c = p.prof.cat;
+    const on = takeFrom(onlineByCat.get(c) || onlineByCat.get('girl'), p.key + 'on', 4, 7, p);
+    const rest = takeFrom(byCat.get(c), p.key + 'rel', 8 - on.length + 2, 13, p).filter((x) => !on.includes(x)).slice(0, 8 - on.length);
+    return [...on, ...rest].map(profCardData);
+  };
+  function profCardData(q) {
+    const m = q.live, pr = q.prof;
+    return { id: q.name, online: !!(m && m.online), free: !!(m && m.free), rating: (m && m.rating) || (pr && pr.rating) || 0, country: (m && m.country) || (pr && pr.country) || '', banned: (m && m.banned) || (pr && pr.bans) || [], url: `/cam-girls/${q.slug}/`,
+      thumb: (m && m.thumb) || (pr && pr.thumb) || (q.videos[0] && q.videos[0].thumb) || '', aff: (m && m.aff) || models.affiliateUrl({ id: q.name, category: (pr && pr.cat) || 'girl' }, true) };
+  }
+  const featuredPeople = [...people.pages].sort((a, b) => (b.live && b.live.online) - (a.live && a.live.online) || b.videos.length - a.videos.length || a.name.localeCompare(b.name)).slice(0, 24);
 
   // ---- 4. static assets ----
   const css = fs.readFileSync('src/assets/style.css', 'utf8');
@@ -160,6 +196,7 @@ async function main() {
     topModelsOf: (g, n) => top(g.videos.flatMap((v) => v.actors.map((a) => a.name)), n),
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
     catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
+    letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify,
     cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups,
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
@@ -212,6 +249,10 @@ async function main() {
   page('/categories/', R.categoriesPage(), '0.7', 'weekly');
   page('/tags/', R.tagsPage(), '0.6', 'weekly');
   page('/cam-girls/', R.girlsPage(), '0.7', 'daily');
+  for (const L of letters) {
+    const pages = pagesOf(L.n, LPAGE);
+    for (let n = 1; n <= pages; n++) page(letterUrl(L.k, n), R.lettersPage(L, L.list.slice((n - 1) * LPAGE, n * LPAGE), n, pages), '0.4', 'weekly');
+  }
   // live
   if (liveMode !== 'off') {
     const sets = [['/live/', 'Live Cam Girls Online Now', all]].concat(liveGroups.map((c) => [`/live/${c.slug}/`, `Live ${c.en} Cams`, all.filter((m) => m.catSlug === c.slug)]));

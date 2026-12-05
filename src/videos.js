@@ -23,7 +23,7 @@ const UNSAFE = /\b(under ?age|underage|minor|child|children|kid|kids|loli|lolita
 
 // first URL segment that belongs to the site itself - a video category with one of these slugs is renamed
 const RESERVED = new Set(['category', 'categories', 'tag', 'tags', 'cam-girls', 'live', 'best', 'most-viewed', 'longest', 'latest', 'page', 'search',
-  'assets', 'api', 'hd', '18-usc-2257', 'privacy-policy', 'terms', 'content-removal', 'cdn-cgi', 'sitemap', 'robots', 'live-json']);
+  'assets', 'api', 'hd', '18-usc-2257', 'privacy-policy', 'terms', 'content-removal', 'cdn-cgi', 'sitemap', 'robots', 'live-json', 'models']);
 
 const SORTS = ['latest', 'best', 'most-viewed', 'longest', 'hd'];
 const SORT_LABEL = { latest: 'Newest', best: 'Best', 'most-viewed': 'Most Viewed', longest: 'Longest', hd: 'HD' };

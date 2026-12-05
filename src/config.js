@@ -28,7 +28,7 @@ module.exports = {
   campaignId: clean(env.AWE_CAMPAIGN_ID),
   subAffId: clean(env.AWE_SUBAFFID),
   imageType: clean(env.AWE_IMAGE_TYPE) || 'erotic', // erotic | glamour
-  perCategoryLimit: Math.min(Math.max(parseInt(env.FEED_LIMIT, 10) || 150, 1), 10000),
+  perCategoryLimit: Math.min(Math.max(parseInt(env.FEED_LIMIT, 10) || 1000, 1), 10000),
   maxModels: parseInt(env.MAX_MODELS, 10) || 1500,
   minModels: parseInt(env.MIN_MODELS, 10) || 5,    // fewer than this = treat feed as broken, keep old site
 
