@@ -19,12 +19,14 @@ const profiles = require('./src/profiles');
 const Vd = require('./src/videos');
 const seo = require('./src/seo');
 const aweVideos = require('./src/awevideos');
+const gallery = require('./src/gallery');
 const makeRenderer = require('./src/render');
 const { esc, slugify, hash: hashOf } = require('./src/util');
 
 const OUT = path.resolve(cfg.outDir);
 // profile tags are shown as text: drop anything that hints at minors / step-family / school roleplay
 const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|lolita|incest|daddy|petite girl|little/i;
+let thinPages = 0;
 const written = [];
 const sitemapImages = new Map();          // urlPath -> [{loc,title}] filled by the renderer, written as <image:image> in the sitemaps                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
 let fileCount = 0;
@@ -198,7 +200,7 @@ async function main() {
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
     catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
     letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify,
-    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages,
+    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages, gallery: gallery.load(),
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
     affiliate: (m) => models.affiliateUrl(m, true),
@@ -245,8 +247,12 @@ async function main() {
   // people
   for (const p of people.pages) {
     const pages = pagesOf(p.videos.length, ps);
-    for (let n = 1; n <= pages; n++) page(n === 1 ? `/cam-girls/${p.slug}/` : `/cam-girls/${p.slug}/page/${n}/`, R.modelPage(p, p.videos.slice((n - 1) * ps, n * ps), n, pages), p.live && p.live.online ? '0.7' : '0.5', p.live ? 'hourly' : 'weekly', lastmodOf(p.videos));
-  }
+    for (let n = 1; n <= pages; n++) {
+      const up = n === 1 ? `/cam-girls/${p.slug}/` : `/cam-girls/${p.slug}/page/${n}/`;
+      const html = R.modelPage(p, p.videos.slice((n - 1) * ps, n * ps), n, pages);
+      if (R.isThin(p)) { write(path.posix.join(up, 'index.html'), html); thinPages++; continue; }   // noindex page: reachable by link, kept out of the sitemap
+      page(up, html, p.live && p.live.online ? '0.7' : '0.5', p.live ? 'hourly' : 'weekly', lastmodOf(p.videos));
+    }  }
   page('/categories/', R.categoriesPage(), '0.7', 'weekly');
   page('/tags/', R.tagsPage(), '0.6', 'weekly');
   page('/cam-girls/', R.girlsPage(), '0.7', 'daily');
@@ -293,6 +299,7 @@ async function main() {
   
 
   const files = (function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); })(OUT);
+  console.log(`[build] noindex thin model pages (not in sitemap): ${thinPages}`);
   console.log(`[build] done in ${((Date.now() - t0) / 1000).toFixed(1)}s: ${data.videos.length} videos, ${people.pages.length} model pages, ${tagPick.length} tag pages, ${written.length} sitemap URLs, ${files} files in ${cfg.outDir}/ (estimate was ${est})`);
 }
 

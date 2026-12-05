@@ -9,7 +9,7 @@ const ok = (c, msg) => { if (!c) { fail++; if (fail < 40) console.error('FAIL: '
 const html = [];
 (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); e.isDirectory() ? walk(f) : f.endsWith('.html') && html.push(f); } })(root);
 const exists = (u) => { u = decodeURIComponent(u.split('#')[0].split('?')[0]); if (!u || u === '/') u = '/'; const f = path.join(root, u); return fs.existsSync(f) && (fs.statSync(f).isFile() || fs.existsSync(path.join(f, 'index.html'))); };
-let nVideo = 0, nModel = 0, links = 0, noindexPages = 0;
+let nVideo = 0, nModel = 0, nModelFull = 0, links = 0, noindexPages = 0;
 const titles = new Map(), metas = new Map(); const tl = [], ml = [], wl = [];
 const internalChecked = new Set();
 for (const f of html) {
@@ -30,7 +30,11 @@ for (const f of html) {
     titles.set(t, (titles.get(t) || 0) + 1); metas.set(d, (metas.get(d) || 0) + 1); tl.push(t.length); ml.push(d.length);
     const desc = (/<p class="desc">([^<]*)<\/p>/.exec(s) || [])[1]; if (desc) wl.push(desc.split(/\s+/).length);
   }
-  if (isModel) { nModel++; ok(/"@type":"Person"/.test(s), rel + ' Person ld'); }
+  if (isModel) {
+    nModel++; ok(/"@type":"Person"/.test(s), rel + ' Person ld');
+    const isFirst = !/\/page\/\d+\/index\.html$/.test(rel), noidx = /<meta name="robots" content="noindex/.test(s);
+    if (isFirst && !noidx) { ok(/"@type":"FAQPage"/.test(s), rel + ' FAQPage ld'); ok(/<title>[^<]*(Sex Cam|Porn Videos)[^<]*<\/title>/.test(s), rel + ' model title modifiers'); ok(/<h2[^>]*>[^<]*frequently asked questions/.test(s), rel + ' FAQ section'); nModelFull++; }
+  }
   // outbound affiliate links must use our psid
   for (const m of s.matchAll(/(?:href|src)="(https?:\/\/(?:ctwmsg\.com|ptosrd\.com|atwmcd\.com|pt\.ptawe\.com|imlive\.com)[^"]*)"/g)) {
     const u = m[1].replace(/&amp;/g, '&');
@@ -61,6 +65,7 @@ ok(urls.length < 49000 * subs.length, 'sitemap too large');
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
 const pre = /Disallow: \/\s*$/m.test(robots);
 ok(pre === (noindexPages === html.length - 1), `robots.txt (${pre ? 'blocks all' : 'open'}) does not match meta robots (${noindexPages}/${html.length - 1} pages noindex)`);
+console.log(`model pages with FAQ+modifier title: ${nModelFull}`);
 console.log(`checked ${html.length} html files: ${nVideo} video pages, ${nModel} model pages, ${links} distinct internal links, ${urls.length} sitemap urls; mode=${pre ? 'PREVIEW (noindex)' : 'INDEXABLE'}`);
 console.log(`video titles chars ${stat(tl)}; meta description chars ${stat(ml)}; on-page text words ${stat(wl)}; duplicate titles ${dups}, duplicate metas ${mdups}`);
 console.log(fail ? fail + ' FAILURES' : 'ALL OK');

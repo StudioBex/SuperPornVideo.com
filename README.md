@@ -193,3 +193,11 @@ scripts/serve.js, verify.js   previzualizare locală, verificări (SEO, psid, li
 data/                         videos.json, models.json, import-report.json (generate de importer)
 .github/workflows/rebuild.yml cron 30 min → POST Deploy Hook (sare dacă lipsește secretul)
 ```
+
+
+## SEO notes (model pages, sitemaps, photos)
+
+* **Model page template**: `src/modelseo.js`. Title / H1 / meta / H2 sections / FAQ (+ FAQPage JSON-LD) / alt text / internal anchors use the modifiers found in `research/model-modifiers.csv` (see `research/README-model-modifiers.md`). A modifier is only used when the page has matching content (clips -> "porn videos", gallery -> "nude pics", profile age -> age, tags -> "what she does on cam"). Not targeted on purpose: leaked, onlyfans, instagram/twitter, real name, other cam platforms.
+* **Photo gallery**: `data/model-photos.json` (optional) -> `{ "<model key>": [ { "f": "file.webp", "l": 0-3, "w": 1200, "h": 800 } ] }`; first photo = main photo (most revealing), URL = `IMG_BASE`/<key>/<f> (default `https://img.superpornvideo.com`). `l` = explicitness (3 explicit, 2 nude, 1 lingerie/topless, 0 clothed); it decides the alt text and whether the title says "Nude Pics". Photos are added to the image sitemap automatically.
+* **Sitemaps**: `/sitemap.xml` is an index of `sitemap-pages.xml`, `sitemap-videos.xml`, `sitemap-models.xml` (split at 40,000 URLs) with `<image:image>` entries (video thumbnails, model photos).
+* **Thin pages**: model pages with no clip, gallery, bio and fewer than 3 tags are built with `noindex,follow` and left out of the sitemap.

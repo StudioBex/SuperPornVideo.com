@@ -5,6 +5,7 @@ const { esc, truncate, cap } = require('./util');
 const V = require('./videos');
 const seo = require('./seo');
 const legalTexts = require('./legal');
+const makeModelSeo = require('./modelseo');
 
 const regionNames = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { return null; } })();
 const countryName = (code) => { if (!code) return ''; const c = code.split(':')[0]; try { return (regionNames && regionNames.of(c)) || c; } catch (e) { return c; } };
@@ -23,6 +24,7 @@ const ICON = {
 
 module.exports = function makeRenderer(ctx) {
   const { cfg, data, people, live, flags } = ctx;
+  const MS = makeModelSeo(ctx, { countryName });
   const abs = (p) => cfg.origin + p;
   const ph = "this.onerror=null;this.src='/assets/ph.svg'";
   const banAttr = (list) => (list && list.length ? ` data-ban="${esc(list.join(','))}"` : '');
@@ -177,10 +179,10 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const rel = ctx.related(v);
     const pv = v.previews.length ? `<div class="previews">${v.previews.slice(0, 10).map((u) => `<img src="${esc(u)}" alt="" width="160" height="90" loading="lazy" onerror="this.style.visibility='hidden'">`).join('')}</div>` : '';
     const cr = crumbs([['Home', '/'], [v.cat.name, `/category/${v.cat.slug}/`], [v.title, v.url]]);
-    const body = `${cr.html}<div class="video-main"${banAttr(v.bans)}><h1>${esc(v.title)}</h1>${playerBlock(v)}<div class="vmeta">${meta}</div>${liveBox}${v.desc ? `<p class="desc">${esc(v.desc)}</p>` : ''}<div class="chips">${catChips}${tagChips}</div>${pv}</div><p class="geo-msg">This video is not available in your country.</p>${rel.length ? `<h2 class="widget-title">Related Videos</h2>${videoGrid(rel)}` : ''}`;
+    const body = `${cr.html}<div class="video-main"${banAttr(v.bans)}><h1>${esc(v.title)}</h1>${playerBlock(v)}<div class="vmeta">${meta}</div>${liveBox}${a ? MS.videoToModel(name, personUrl(a), !!personUrl(a)) : ''}${v.desc ? `<p class="desc">${esc(v.desc)}</p>` : ''}<div class="chips">${catChips}${tagChips}</div>${pv}</div><p class="geo-msg">This video is not available in your country.</p>${rel.length ? `<h2 class="widget-title">Related Videos</h2>${videoGrid(rel)}` : ''}`;
     const thumbs = [v.thumb, ...(v.previews || []).slice(0, 3)].filter(Boolean).map((u) => (u.startsWith('/') ? abs(u) : u));
     const kw = [...new Set([...(a ? [a.name] : []), ...v.tags.map((t) => t.name), ...v.cats.map((c) => c.name)])].slice(0, 14).join(', ');
-    const vo = { '@context': 'https://schema.org', '@type': 'VideoObject', '@id': abs(v.url) + '#video', name: v.title, description: truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: thumbs.length ? thumbs : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || undefined, isFamilyFriendly: false, inLanguage: 'en', isAccessibleForFree: true, genre: v.cats.map((c) => c.name).slice(0, 4), keywords: kw || undefined, mainEntityOfPage: abs(v.url), publisher: { '@type': 'Organization', name: cfg.siteName, url: abs('/') }, actor: a ? { '@type': 'Person', name, url: personUrl(a) ? abs(personUrl(a)) : undefined } : undefined };
+    const vo = { '@context': 'https://schema.org', '@type': 'VideoObject', '@id': abs(v.url) + '#video', name: v.title, description: v.meta || truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: thumbs.length ? thumbs : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || undefined, isFamilyFriendly: false, inLanguage: 'en', isAccessibleForFree: true, genre: v.cats.map((c) => c.name).slice(0, 4), keywords: kw || undefined, mainEntityOfPage: abs(v.url), publisher: { '@type': 'Organization', name: cfg.siteName, url: abs('/') }, actor: a ? { '@type': 'Person', name, url: personUrl(a) ? abs(personUrl(a)) : undefined } : undefined };
     for (const k of Object.keys(vo)) if (vo[k] === undefined || (Array.isArray(vo[k]) && !vo[k].length)) delete vo[k];
     ctx.sitemapImages.set(v.url, [{ loc: thumbs[0], title: v.title }].filter((x) => x.loc));
     const ld = [cr.ld, vo];
@@ -245,7 +247,8 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const sub = online ? esc(m.topic || 'Live cam show') : pr ? `Offline right now. Open ${esc(p.name)}'s room on LiveJasmin and tap "Notify me" to get an alert when ${esc(p.name)} is online.` : `Chat with ${esc(p.name)} live when online`;
     const ctaLabel = online || !pr ? `Watch ${esc(p.name)} LIVE` : `Visit ${esc(p.name)} / Notify me when online`;
     const box = `<div class="live-box${online ? ' is-online' : ''}"${banAttr((m && m.banned) || (pr && pr.bans))} data-live-key="${esc(p.key)}" data-live-name="${esc(p.name)}"><div><strong>${online ? `${esc(p.name)} is online now` : pr ? `${esc(p.name)} is offline - visit the room or get notified` : `Watch ${esc(p.name)} LIVE`}</strong><span class="s">${sub}</span></div><div class="btns"><a class="btn big live live-cta" href="${esc(aff)}" target="_blank" rel="nofollow sponsored noopener">${ctaLabel}</a></div></div>`;
-    const pic = (m && m.image) || (pr && pr.image) || '';
+    const galFirst = (ctx.gallery && ctx.gallery.get(p.key) || [])[0];
+    const pic = (galFirst && galFirst.url) || (m && m.image) || (pr && pr.image) || '';
     const thumb = pic ? `<div class="video-player" style="max-width:520px;margin:0 0 14px"><img src="${esc(pic)}" alt="${esc(p.name)} ${esc((pr && pr.noun) || 'live cam')} profile photo" width="640" height="360" onerror="${ph}"></div>` : '';
     const catChips = ctx.catsOf(p, 6).map((n) => { const c = data.cats.find((x) => x.name === n); return c ? `<a href="/category/${c.slug}/">${esc(c.name)}</a>` : ''; }).join('');
     const vtags = p.videos.flatMap((v) => v.tags.map((t) => t.slug));
@@ -256,14 +259,23 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const rel = pr && page === 1 ? ctx.relatedPeople(p) : [];
     const more = rel.length ? `<h2 class="widget-title">Similar models${online ? '' : ' and who is live now'}</h2>${liveGrid(rel)}` : (!p.videos.length && live.enabled ? `<h2 class="widget-title">More live cams</h2>${liveGrid(ctx.otherLive(p.key))}` : '');
     const label = pr ? pr.catLabel : 'Cam Girl';
-    const title = withBrand(p.videos.length ? seo.modelTitle(p) : pr ? seo.profileTitle(pr) : `${p.name} Live Cam – Chat Room & Profile`) + (page > 1 ? ` - Page ${page}` : '');
-    const desc = p.videos.length ? seo.modelMeta(p, ctx) : pr ? seo.profileMeta(pr) : `${p.name} live cam profile: check whether ${p.name} is online right now and open the chat room on ${cfg.siteName}.`;
-    const h1 = `${esc(p.name)}${p.videos.length ? ` – ${pr && pr.cat !== 'girl' ? esc(label) + ' Videos' : 'Cam Girl Videos'}` : pr ? ` – ${esc(label)} Profile` : ' – Live Cam'}`;
-    const body = `${cr.html}<h1>${h1}</h1>${thumb}${box}${factsHtml}${text}${bio}${catChips || tagChips ? `<div class="chips">${catChips}${tagChips}</div>` : ''}${list.length ? `<h2 class="widget-title">${esc(p.name)} Videos (${p.videos.length})</h2>${videoGrid(list)}${pager(url, page, pages)}` : ''}${more}`;
-    const person = { '@type': 'Person', name: p.name, url: abs(base), image: pic || (p.videos[0] && p.videos[0].thumb) || undefined, jobTitle: pr ? label : 'Cam model', description: pr && pr.bio ? truncate(pr.bio, 300) : undefined, knowsAbout: (pr && pr.tags.length ? pr.tags : p.tags && p.tags.length ? p.tags : []).slice(0, 6) };
-    if (!person.knowsAbout.length) delete person.knowsAbout;
-    const ld = [cr.ld, { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, url: abs(base), mainEntity: person }];
-    return layout({ path: url(page), title, desc, body, cur: 'girls', image: pic || (p.videos[0] && p.videos[0].thumb), ld, ogType: 'profile' });
+    const f = MS.facts(p);
+    const pg = page > 1 ? ` - Page ${page}` : '';
+    const title = withBrand(MS.title(f)) + pg;
+    const desc = (page > 1 ? `Page ${page}: ` : '') + MS.meta(f);
+    const h1 = esc(MS.h1(f)) + (page > 1 ? ` – Page ${page}` : '');
+    const first = page === 1;
+    const tagLink = (t) => { const sl = ctx.tagSlug(t); return tagUrl(sl) ? `<a href="${tagUrl(sl)}">${esc(t)}</a>` : esc(t); };
+    const Q = first ? MS.faq(f, p) : [];
+    const gal = first ? MS.gallery(f, p, ph) : '';
+    const relBlock = rel.length ? `<h2 class="widget-title">Models similar to ${esc(p.name)}${online ? '' : ' and who is live now'}</h2>${liveGrid(rel)}${MS.relLinks(rel)}` : '';
+    const more2 = relBlock || more;
+    const body = `${cr.html}<h1>${h1}</h1>${thumb}${box}${first ? `<h2 class="widget-title">${esc(MS.profileHeading(f))}</h2>` : ''}${factsHtml}${text}${bio}${first ? MS.doesOnCam(f, tagLink) : ''}${catChips || tagChips ? `<div class="chips">${catChips}${tagChips}</div>` : ''}${gal}${list.length ? `<h2 class="widget-title">${esc(p.name)} Porn Videos &amp; Recorded Sex Cam Shows (${p.videos.length})</h2>${videoGrid(list)}${pager(url, page, pages)}` : ''}${first ? MS.faqHtml(f, Q) : ''}${more2}`;
+    const person = MS.personLd(f, p, base, pic || (p.videos[0] && p.videos[0].thumb));
+    const ld = [cr.ld, { '@context': 'https://schema.org', '@type': 'ProfilePage', name: title, url: abs(url(page)), dateModified: new Date().toISOString().slice(0, 10), mainEntity: person }];
+    if (first && Q.length) ld.push(MS.faqLd(Q));
+    if (first) ctx.sitemapImages.set(base, MS.sitemapImages(f, pic || (p.videos[0] && p.videos[0].thumb)));
+    return layout({ path: url(page), title, desc, body, cur: 'girls', image: (f.gal[0] && f.gal[0].url) || pic || (p.videos[0] && p.videos[0].thumb), ld, ogType: 'profile', noindex: MS.isThin(p) });
   }
 
   // ---- live pages ----
@@ -287,5 +299,5 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     return layout({ path: '/404/', title: `Page not found | ${cfg.siteName}`, desc: 'Page not found', body: `<h1>Page not found</h1><p>The page you are looking for does not exist. <a href="/">Back to the home page</a>.</p>`, noindex: true });
   }
 
-  return { videoPage, archive, home, categoriesPage, tagsPage, girlsPage, lettersPage, modelPage, livePage, searchPage, legal, notFound, archiveUrl, layout };
+  return { isThin: MS.isThin, videoPage, archive, home, categoriesPage, tagsPage, girlsPage, lettersPage, modelPage, livePage, searchPage, legal, notFound, archiveUrl, layout };
 };

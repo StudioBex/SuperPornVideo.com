@@ -32,6 +32,8 @@ module.exports = {
   maxModels: parseInt(env.MAX_MODELS, 10) || 1500,
   minModels: parseInt(env.MIN_MODELS, 10) || 5,    // fewer than this = treat feed as broken, keep old site
 
+  imgBase: clean(env.IMG_BASE) || 'https://img.superpornvideo.com', // model photo gallery origin (R2 custom domain)
+
   // --- build behaviour ---
   outDir: 'public',
   rosterFile: 'data/roster.json',                  // remembers models that went offline if data/roster.json is present; otherwise degrades gracefully
