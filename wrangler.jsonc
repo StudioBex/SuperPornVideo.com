@@ -1,0 +1,18 @@
+// Cloudflare Workers static-assets config.
+// Docs: https://developers.cloudflare.com/workers/static-assets/
+//       https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/
+//
+// This Worker has no `main` script — it only serves the files that build.js writes to ./public.
+// Workers Builds must run `node build.js` BEFORE `npx wrangler deploy`.
+{
+  "name": "superpornvideo-com",
+  // Set this to today's date (Wrangler docs convention)
+  "compatibility_date": "2026-12-05",
+  "assets": {
+    "directory": "./public",
+    // Serve public/404.html with HTTP 404 for unknown paths
+    "not_found_handling": "404-page",
+    // Folder index files (foo/index.html) are served at /foo/ — matches our canonical URLs
+    "html_handling": "auto-trailing-slash"
+  }
+}

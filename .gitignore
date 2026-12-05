@@ -1,0 +1,9 @@
+public/
+data/roster.json
+node_modules/
+.env
+.env.*
+*.log
+
+.wrangler/
+.dev.vars

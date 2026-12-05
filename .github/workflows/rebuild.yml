@@ -1,0 +1,56 @@
+# Triggers a Cloudflare Workers Builds rebuild every 30 minutes via a Deploy Hook.
+# Official docs: https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/
+#
+# Why a hook, not `wrangler deploy` from Actions:
+#   Workers Builds already runs `node build.js` + `npx wrangler deploy` (and has the AWE keys as
+#   Cloudflare build secrets). POSTing the hook reuses that pipeline without a second deploy path
+#   and without pushing empty commits.
+#
+# Setup (once): Cloudflare dashboard → Worker `superpornvideo-com` → Settings → Builds → Deploy Hooks
+#   → create a hook for branch `main` → paste the URL into the GitHub secret CF_DEPLOY_HOOK.
+# If the secret is missing, this workflow skips quietly (does not fail).
+name: rebuild
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'      # every 30 minutes (UTC). Hourly alternative: '7 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: rebuild-hook
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write                # only used by the keep-alive step below
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Cloudflare Workers Builds
+        env:
+          HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "CF_DEPLOY_HOOK is not set — skipping this run (add the secret to start 30-min rebuilds)."
+            exit 0
+          fi
+          # The unique hook URL is the credential; no Authorization header (Cloudflare docs).
+          code=$(curl -sS -o /tmp/hook.json -w "%{http_code}" -X POST "$HOOK")
+          echo "HTTP $code"
+          cat /tmp/hook.json || true
+          echo
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Deploy hook returned HTTP $code"
+            exit 1
+          fi
+
+      # Public repos: GitHub disables scheduled workflows after 60 days without repo activity.
+      - name: Keep schedule alive
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable rebuild.yml --repo "$GITHUB_REPOSITORY"
