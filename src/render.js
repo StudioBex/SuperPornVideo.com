@@ -284,7 +284,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     let photo = '', head = '';
     if (galFirst) {
       // rank-1 gallery photo (R2): shown at most at its native size on a blurred backdrop of itself, never upscaled
-      photo = `<div class="hero-photo portrait" data-lb-main><img class="bd" src="${esc(galFirst.url)}" alt="" width="${galFirst.w}" height="${galFirst.h}" aria-hidden="true" decoding="async"><img class="hp" src="${esc(galFirst.url)}" data-full="${esc(galFirst.url)}" alt="${esc(galFirst.a || (p.name + ' nude cam show photo'))}" width="${galFirst.w}" height="${galFirst.h}" style="max-width:${galFirst.w}px" fetchpriority="high" decoding="async" onerror="${ph}">${statusBadge}</div>`;
+      photo = `<div class="hero-photo ${galFirst.h > galFirst.w ? 'portrait' : 'lowres'}" data-lb-main><img class="bd" src="${esc(galFirst.url)}" alt="" width="${galFirst.w}" height="${galFirst.h}" aria-hidden="true" decoding="async"><img class="hp" src="${esc(galFirst.url)}" data-full="${esc(galFirst.url)}" alt="${esc(galFirst.a || (p.name + ' nude cam show photo'))}" width="${galFirst.w}" height="${galFirst.h}" style="max-width:${galFirst.w}px" fetchpriority="high" decoding="async" onerror="${ph}">${statusBadge}</div>`;
       head = `<link rel="preload" as="image" href="${esc(galFirst.url)}" fetchpriority="high">`;
     } else if (feedPic) {
       const hs = heroSet(feedPic);

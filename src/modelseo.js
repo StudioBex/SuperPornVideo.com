@@ -32,7 +32,8 @@ module.exports = function makeModelSeo(ctx, H) {
     const country = H.countryName((m && m.country) || (pr && pr.country));
     const langs = ((m && m.languages && m.languages.length ? m.languages : pr && pr.langs) || []).slice(0, 4).map(cap);
     const tags = [...new Set([...(pr ? pr.tags : []), ...(p.tags || [])])].filter((t) => t.length < 28 && !JUNK_TAG.test(t));
-    const gal = (ctx.gallery && ctx.gallery.get(p.key)) || [];
+    const gal0 = (ctx.gallery && ctx.gallery.get(p.key)) || [];
+    const gal = gal0.length >= 2 ? gal0 : [];   // a single photo (feed picture only) is just the profile picture: it is no reason to promise a photo gallery / nude pics in titles
     const nudeLevel = gal.length ? Math.max(...gal.map((g) => g.l)) : -1;
     return {
       name: p.name, cat, section, q: section === 'boys' ? 'Gay' : section === 'trans' ? 'Trans' : cat === 'lesbian' ? 'Lesbian' : section === 'couples' ? 'Couple' : '', pr: PRON[cat] || PRON.girl, noun: (pr && pr.noun) || 'cam girl',
@@ -174,7 +175,7 @@ module.exports = function makeModelSeo(ctx, H) {
   const videoToModel = (name, url, hasPage) => (hasPage ? `<p class="more-from">More from ${esc(name)}: <a href="${esc(url)}">${esc(name)} porn videos &amp; live sex cam</a></p>` : '');
 
   // thin = nothing unique to index: no clips, no gallery, no bio and almost no tags
-  const isThin = (p) => !p.videos.length && !(ctx.gallery && ctx.gallery.has(p.key)) && !(p.prof && p.prof.bio) && ((p.prof ? p.prof.tags.length : 0) < 3) && !(p.live && p.live.online);
+  const isThin = (p) => !p.videos.length && !(ctx.gallery && (ctx.gallery.get(p.key) || []).length >= 2) && !(p.prof && p.prof.bio) && ((p.prof ? p.prof.tags.length : 0) < 3) && !(p.live && p.live.online);
 
   return { facts, title, h1, meta, profileHeading, doesOnCam, gallery, sitemapImages, faq, faqHtml, faqLd, personLd, relLinks, videoToModel, isThin };
 };
