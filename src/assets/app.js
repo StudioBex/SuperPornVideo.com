@@ -5,7 +5,7 @@
 
   /* ---- age gate ---- */
   var ok = d.getElementById('age-ok');
-  if (ok) ok.addEventListener('click', function () { ls('age18', '1'); d.documentElement.classList.add('age-ok'); });
+  if (ok) ok.addEventListener('click', function () { try { document.cookie = 'age18=1;path=/;max-age=1209600;SameSite=Lax'; } catch (e) {} ls('age18', String(Date.now())); d.documentElement.classList.add('age-ok'); });
 
   /* ---- cookie bar ---- */
   var ck = d.getElementById('cookie');
