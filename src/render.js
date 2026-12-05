@@ -274,7 +274,8 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const box = `<div class="live-box${online ? ' is-online' : ''}"${banAttr((m && m.banned) || (pr && pr.bans))} data-live-key="${esc(p.key)}" data-live-name="${esc(p.name)}"><div><strong>${online ? `${esc(p.name)} is online now` : pr ? `${esc(p.name)} is offline - visit the room or get notified` : `Watch ${esc(p.name)} LIVE`}</strong><span class="s">${sub}</span></div><div class="btns"><a class="btn big live live-cta" href="${esc(aff)}" target="_blank" rel="nofollow sponsored noopener">${ctaLabel}</a></div></div>`;
     const galAll = (ctx.gallery && ctx.gallery.get(p.key)) || [];
     const galFirst = galAll[0];
-    const feedPic = (m && m.image) || (pr && pr.image) || '';
+    const feedPic = (m && (m.image || m.thumb)) || (pr && (pr.image || pr.thumb)) || '';
+    const vidPic = (p.videos.find((v) => v.thumb && /^(https?:)?\//.test(v.thumb)) || {}).thumb || '';
     const pic = (galFirst && galFirst.url) || feedPic;
     const statusBadge = online ? (m.free ? '<span class="badge">LIVE</span>' : '<span class="badge show">IN SHOW</span>') : '';
     let photo = '', head = '';
@@ -287,6 +288,12 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
       const sizes = '(min-width:1500px) 900px, (min-width:1024px) 62vw, 100vw';
       photo = `<div class="hero-photo" data-lb-main><img class="bd" src="${esc(m && m.thumb || pr && pr.thumb || feedPic)}" alt="" width="320" height="180" aria-hidden="true" decoding="async"><img class="hp" src="${esc(hs.src)}"${hs.srcset ? ` srcset="${hs.srcset}" sizes="${sizes}"` : ''} data-full="${esc(hs.full)}" alt="${esc(p.name)} ${esc((pr && pr.noun) || 'live cam')} profile photo" width="${hs.w}" height="${hs.h}" fetchpriority="high" decoding="async" onerror="${ph}">${statusBadge}</div>`;
       head = `<link rel="preload" as="image" href="${esc(hs.src)}"${hs.srcset ? ` imagesrcset="${hs.srcset}" imagesizes="${sizes}"` : ''} fetchpriority="high">`;
+    } else {
+      // no stored or feed photo (profile only in the central DB): use the model's own recorded-clip thumbnail, else a branded placeholder - every profile gets a big hero
+      const ini = (p.name.replace(/([a-z])([A-Z])/g, '$1 $2').match(/[A-Za-z0-9]/g) || ['?']).slice(0, 2).join('').toUpperCase();
+      const hue = require('./util').hash(p.key) % 360;
+      if (vidPic) photo = `<div class="hero-photo lowres" data-lb-main><img class="bd" src="${esc(vidPic)}" alt="" width="640" height="360" aria-hidden="true" decoding="async"><img class="hp" src="${esc(vidPic)}" data-full="${esc(vidPic)}" alt="${esc(p.name)} cam video preview" width="640" height="360" style="max-width:640px" fetchpriority="high" decoding="async" onerror="${ph}">${statusBadge}</div>`;
+      else photo = `<div class="hero-photo ph-hero" style="--h:${hue}" role="img" aria-label="${esc(p.name)} - profile photo not available yet"><span class="ini" aria-hidden="true">${esc(ini)}</span><span class="cap">${esc(p.name)}<small>Photos are added soon - open the live room to see ${esc(p.name)}</small></span>${statusBadge}</div>`;
     }
     const catChips = p.section !== 'girls' ? '' : ctx.catsOf(p, 6).map((n) => { const c = data.cats.find((x) => x.name === n); return c ? `<a href="/category/${c.slug}/">${esc(c.name)}</a>` : ''; }).join('');
     const vtags = p.videos.flatMap((v) => v.tags.map((t) => t.slug));

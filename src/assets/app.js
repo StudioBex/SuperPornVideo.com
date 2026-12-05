@@ -80,7 +80,7 @@
     for (var i = 0; i < list.length; i++) if (list[i].alt === im.alt && (list[i].src === (im.getAttribute('data-full') || im.currentSrc || im.src))) { idx = i; break; }
     lbOpen(list, idx);
   });
-  [].forEach.call(d.querySelectorAll('.hero-photo'), function (h) {
+  [].forEach.call(d.querySelectorAll('.hero-photo:not(.ph-hero)'), function (h) {
     var b = d.createElement('button'); b.type = 'button'; b.className = 'zoom'; b.textContent = 'View photo'; b.setAttribute('aria-label', 'View photo larger');
     b.addEventListener('click', function () { var m = h.querySelector('img.hp'); if (m) m.click(); }); h.appendChild(b);
   });

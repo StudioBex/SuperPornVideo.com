@@ -180,6 +180,10 @@ body.menu-open{overflow:hidden}
 .hero-photo.portrait img.hp{width:auto;height:100%;max-width:100%;object-fit:contain;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .hero-photo .badge{left:14px;top:14px;font-size:14px;padding:6px 14px}
 .hero-photo .zoom{position:absolute;right:12px;bottom:12px;z-index:3;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font:800 14px var(--font);cursor:pointer}
+.hero-photo.lowres img.hp{width:auto;height:100%;max-width:100%;object-fit:contain;cursor:zoom-in}
+.hero-photo.ph-hero{flex-direction:column;gap:10px;background:radial-gradient(circle at 30% 20%,hsl(var(--h),70%,30%),hsl(calc(var(--h) + 50),60%,10%) 70%)}
+.ph-hero .ini{font-size:clamp(72px,16vw,150px);font-weight:900;color:rgba(255,255,255,.85);letter-spacing:-.04em;line-height:1}
+.ph-hero .cap{color:#fff;font-weight:800;font-size:20px;text-align:center;padding:0 20px}.ph-hero .cap small{display:block;font-weight:500;font-size:14px;color:#e6dfe6;margin-top:4px}
 .hero-info{padding:0 14px;min-width:0}
 .hero-info h1{font-size:28px;margin:0 0 8px}
 .hero-info .chips{margin:10px 0 0}
