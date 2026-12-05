@@ -11,7 +11,7 @@ module.exports = (s, mail) => ({
     `Records custodian: [COMPANY NAME], [STREET ADDRESS, CITY, COUNTRY]. Contact: ${mail}.`] },
   'privacy-policy': { title: 'Privacy Policy', body: [
     `[PLACEHOLDER - adapt to your jurisdiction (GDPR if you target the EU) and have it reviewed before launch.]`,
-    `${s} is a static website. We do not require an account and we do not collect personal data ourselves. We store an age-confirmation cookie (age18, 14 days) and localStorage "cookies-ok" to remember that you confirmed you are an adult and closed the cookie notice.`,
+    `${s} is a static website. We do not require an account and we do not collect personal data ourselves. We store an age-confirmation cookie (age18, 24 hours) and localStorage "cookies-ok" to remember that you confirmed you are an adult and closed the cookie notice.`,
     `Video players and "Watch live" buttons load or open third-party services (LiveJasmin / A.W. Empire) that have their own privacy policies and cookies. To show only content that is available in your country we read your country code from Cloudflare (/cdn-cgi/trace) in your browser. Our hosting provider (Cloudflare) processes technical request data such as IP address to deliver the site.`,
     `Contact: ${mail}.`] },
   terms: { title: 'Terms & Conditions', body: [
