@@ -25,7 +25,8 @@ const { esc, slugify, hash: hashOf } = require('./src/util');
 const OUT = path.resolve(cfg.outDir);
 // profile tags are shown as text: drop anything that hints at minors / step-family / school roleplay
 const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysit|innocent|virgin|lolita|incest|daddy|petite girl|little/i;
-const written = [];                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
+const written = [];
+const sitemapImages = new Map();          // urlPath -> [{loc,title}] filled by the renderer, written as <image:image> in the sitemaps                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
 let fileCount = 0;
 
 function write(rel, content) {
@@ -197,7 +198,7 @@ async function main() {
     topCatsOf: (g, n) => top(g.videos.map((v) => v.cat.name), n),
     catsOf: (p, n) => top(p.videos.flatMap((v) => v.cats.map((c) => c.name)), n),
     letters, letterUrl, relatedPeople, featuredPeople, tagSlug: slugify,
-    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups,
+    cfg, data, people, flags, tagSet, imgOrigin, assetVer, playerEnabled, liveCats: liveGroups, sitemapImages,
     live: { enabled: liveMode !== 'off', models: all, online },
     genericLive: models.genericLiveUrl(),
     affiliate: (m) => models.affiliateUrl(m, true),
@@ -272,11 +273,24 @@ async function main() {
   write('search.json', JSON.stringify(idx));
 
   // ---- 6. sitemap / robots / headers ----
-  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    written.map(([u, lm, fq, pr]) => `<url><loc>${esc(cfg.origin + u)}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}<changefreq>${fq}</changefreq><priority>${pr}</priority></url>`).join('\n') + `\n</urlset>\n`);
+  // sitemap index + typed sitemaps (pages / videos / models), image:image entries for thumbnails and model photos
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const smEntry = ([u, lm, , ], imgs) => `<url><loc>${esc(cfg.origin + u)}</loc><lastmod>${lm || todayIso}</lastmod>${(imgs || []).map((i) => `<image:image><image:loc>${esc(i.loc)}</image:loc></image:image>`).join('')}</url>`;
+  const groups = { pages: [], videos: [], models: [] };
+  for (const e of written) (e[0].startsWith('/cam-girls/') && e[0] !== '/cam-girls/' ? groups.models : sitemapImages.has(e[0]) ? groups.videos : groups.pages).push(e);
+  const smIndex = [];
+  for (const [kind, list] of Object.entries(groups)) {
+    for (let i = 0, n = 1; i < list.length || (i === 0 && n === 1 && list.length === 0); i += 40000, n++) {
+      const chunk = list.slice(i, i + 40000); if (!chunk.length) break;
+      const name = `sitemap-${kind}${list.length > 40000 ? '-' + n : ''}.xml`;
+      write(name, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` + chunk.map((e) => smEntry(e, sitemapImages.get(e[0]))).join('\n') + `\n</urlset>\n`);
+      smIndex.push([name, chunk.map((e) => e[1] || todayIso).sort().pop()]);
+    }
+  }
+  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` + smIndex.map(([f, lm]) => `<sitemap><loc>${esc(cfg.origin + '/' + f)}</loc><lastmod>${lm}</lastmod></sitemap>`).join('\n') + `\n</sitemapindex>\n`);
   write('robots.txt', flags.noindex ? `# SAMPLE BUILD - not indexable\nUser-agent: *\nDisallow: /\n` : `User-agent: *\nAllow: /\nDisallow: /search/\n\nSitemap: ${cfg.origin}/sitemap.xml\n`);
   write('_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/live.json\n  Cache-Control: public, max-age=300\n`);
-  if (written.length > 45000) console.warn('[build] WARNING: sitemap has more than 45000 URLs (limit 50000) - split it');
+  
 
   const files = (function count(d) { return fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0); })(OUT);
   console.log(`[build] done in ${((Date.now() - t0) / 1000).toFixed(1)}s: ${data.videos.length} videos, ${people.pages.length} model pages, ${tagPick.length} tag pages, ${written.length} sitemap URLs, ${files} files in ${cfg.outDir}/ (estimate was ${est})`);

@@ -83,7 +83,7 @@ module.exports = function makeRenderer(ctx) {
     const canonical = abs(o.path);
     const title = o.title;
     const img = o.image && /^https?:/.test(o.image) ? o.image : '';
-    const robots = flags.noindex || o.noindex ? '<meta name="robots" content="noindex,follow">' : '';
+    const robots = flags.noindex || o.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">';
     const ld = ((o.ld && o.ld.length) ? o.ld : [{ '@context': 'https://schema.org', '@type': 'WebPage', name: title, url: canonical }]).map(jsonLd).join('\n');
     const nav = [['home', 'Home', '/'], ['categories', 'Categories', '/categories/'], ['tags', 'Tags', '/tags/'], ['girls', 'Cam Girls', '/cam-girls/']];
     const liveHref = live.enabled ? '/live/' : ctx.genericLive;
@@ -94,7 +94,7 @@ module.exports = function makeRenderer(ctx) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(truncate(o.desc || '', 158))}">
 <link rel="canonical" href="${esc(canonical)}">${robots}${o.prevNext || ''}
-<meta property="og:site_name" content="${esc(cfg.siteName)}"><meta property="og:type" content="${o.ogType || 'website'}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(truncate(o.desc || '', 200))}"><meta property="og:url" content="${esc(canonical)}">${img ? `<meta property="og:image" content="${esc(img)}"><meta name="twitter:card" content="summary_large_image">` : ''}
+<meta property="og:site_name" content="${esc(cfg.siteName)}"><meta property="og:type" content="${o.ogType || 'website'}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(truncate(o.desc || '', 200))}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:locale" content="en_US"><meta name="twitter:title" content="${esc(truncate(title, 70))}"><meta name="twitter:description" content="${esc(truncate(o.desc || '', 200))}">${img ? `<meta property="og:image" content="${esc(img)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">'}
 <meta name="rta" content="RTA-5042-1996-1400-1577-RTA"><meta name="rating" content="adult"><meta name="theme-color" content="#1263c7">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/roboto-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -141,9 +141,11 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const url = (n) => archiveUrl('/', sort, n);
     const strip = liveStrip.length ? `<div class="sec-head"><h2 class="widget-title">Live Cam Girls Online Now</h2><a class="more" href="${live.enabled ? '/live/' : ctx.genericLive}">More live cams &raquo;</a></div>${liveGrid(liveStrip)}` : '';
     const feat = featured.length ? `<h2 class="widget-title">Featured Videos</h2><div class="grid">${featured.map(videoCard).join('')}</div>` : '';
-    const body = `<h1 class="t" style="margin:0 0 4px">Free Cam Girl Videos &amp; Live Cams</h1>${strip}${feat}<h2 class="widget-title">Newest Cam Girl Videos</h2>${filterTabs('/', sort, data.sorts)}${videoGrid(pageList)}${pager(url, page, pages)}<p class="lead" style="margin-top:22px">${esc(cfg.siteName)} is a free cam girl tube: ${data.videos.length.toLocaleString('en')} recorded cam videos in ${data.cats.length} categories${live.enabled ? ', plus live webcam girls online right now' : ''}.</p>`;
+    const body = `<h1 class="t" style="margin:0 0 4px">${page > 1 ? 'Free Cam Girl Videos &amp; Live Cams' : 'Free Cam Porn Videos &amp; Live Sex Cams'}</h1>${strip}${feat}<h2 class="widget-title">Newest Cam Girl Videos</h2>${filterTabs('/', sort, data.sorts)}${videoGrid(pageList)}${pager(url, page, pages)}<p class="lead" style="margin-top:22px">${esc(cfg.siteName)} is a free cam girl tube: ${data.videos.length.toLocaleString('en')} recorded cam videos in ${data.cats.length} categories${live.enabled ? ', plus live webcam girls online right now' : ''}.</p>`;
     const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: cfg.siteName, url: abs('/'), potentialAction: { '@type': 'SearchAction', target: abs('/search/') + '?q={q}', 'query-input': 'required name=q' } };
-    return layout({ path: url(page), title: `${cfg.siteName} - Free Cam Girl Videos & Live Cams`, desc: `Watch free cam girl videos and chat with live webcam girls. ${data.videos.length} recorded cam videos, updated regularly.`, body, cur: 'home', image: pageList[0] && pageList[0].thumb, ld: [site] });
+    const org = { '@context': 'https://schema.org', '@type': 'Organization', name: cfg.siteName, url: abs('/'), logo: abs('/assets/favicon.svg') };
+    const list = { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: pageList.slice(0, 12).map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(v.url), name: v.title })) };
+    return layout({ path: url(page), title: page > 1 ? `Free Cam Girl Videos - Page ${page} | ${cfg.siteName}` : `Free Cam Porn Videos & Live Sex Cams | ${cfg.siteName}`, desc: page > 1 ? `Page ${page} of the newest free cam girl videos on ${cfg.siteName}.` : `Watch ${data.videos.length.toLocaleString('en')} free cam porn videos and recorded webcam sex shows, then chat with the same cam girls live. New cam videos added regularly.`, body, cur: 'home', image: pageList[0] && pageList[0].thumb, ld: page > 1 ? [site] : [site, org, list] });
   }
 
   // ---- video page ----
@@ -176,7 +178,12 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const pv = v.previews.length ? `<div class="previews">${v.previews.slice(0, 10).map((u) => `<img src="${esc(u)}" alt="" width="160" height="90" loading="lazy" onerror="this.style.visibility='hidden'">`).join('')}</div>` : '';
     const cr = crumbs([['Home', '/'], [v.cat.name, `/category/${v.cat.slug}/`], [v.title, v.url]]);
     const body = `${cr.html}<div class="video-main"${banAttr(v.bans)}><h1>${esc(v.title)}</h1>${playerBlock(v)}<div class="vmeta">${meta}</div>${liveBox}${v.desc ? `<p class="desc">${esc(v.desc)}</p>` : ''}<div class="chips">${catChips}${tagChips}</div>${pv}</div><p class="geo-msg">This video is not available in your country.</p>${rel.length ? `<h2 class="widget-title">Related Videos</h2>${videoGrid(rel)}` : ''}`;
-    const ld = [cr.ld, { '@context': 'https://schema.org', '@type': 'VideoObject', name: v.title, description: truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: v.thumb ? [v.thumb.startsWith('/') ? abs(v.thumb) : v.thumb] : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || undefined, isFamilyFriendly: false }];
+    const thumbs = [v.thumb, ...(v.previews || []).slice(0, 3)].filter(Boolean).map((u) => (u.startsWith('/') ? abs(u) : u));
+    const kw = [...new Set([...(a ? [a.name] : []), ...v.tags.map((t) => t.name), ...v.cats.map((c) => c.name)])].slice(0, 14).join(', ');
+    const vo = { '@context': 'https://schema.org', '@type': 'VideoObject', '@id': abs(v.url) + '#video', name: v.title, description: truncate(v.desc || `${v.title} - cam girl video${name ? ' with ' + name : ''}`, 300), thumbnailUrl: thumbs.length ? thumbs : undefined, uploadDate: v.dated ? v.date : (ctx.importDate || undefined), duration: v.dur ? V.isoDur(v.dur) : undefined, embedUrl: v.embed || undefined, isFamilyFriendly: false, inLanguage: 'en', isAccessibleForFree: true, genre: v.cats.map((c) => c.name).slice(0, 4), keywords: kw || undefined, mainEntityOfPage: abs(v.url), publisher: { '@type': 'Organization', name: cfg.siteName, url: abs('/') }, actor: a ? { '@type': 'Person', name, url: personUrl(a) ? abs(personUrl(a)) : undefined } : undefined };
+    for (const k of Object.keys(vo)) if (vo[k] === undefined || (Array.isArray(vo[k]) && !vo[k].length)) delete vo[k];
+    ctx.sitemapImages.set(v.url, [{ loc: thumbs[0], title: v.title }].filter((x) => x.loc));
+    const ld = [cr.ld, vo];
     const scripts = v.awe && ctx.playerEnabled ? '<script src="/assets/player-cfg.js"></script>' : '';
     return layout({ path: v.url, title: withBrand(v.title), desc: v.meta || v.desc || `Watch "${v.title}"${name ? ' with ' + name : ''} - ${V.fmtDur(v.dur)} cam girl video on ${cfg.siteName}.${name ? ' Watch ' + name + ' live now.' : ''}`, body, cur: 'home', catSlug: v.cat.slug, image: v.thumb, ogType: 'video.other', ld, scripts });
   }
