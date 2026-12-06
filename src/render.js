@@ -196,7 +196,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const poster = esc(v.thumb || '/assets/ph.svg');
     const eu = !v.embed && ctx.embedUrl ? ctx.embedUrl(v) : '';
     // a real <iframe> in the HTML (lazy-loaded) so Google can find and index the video; the click-to-load facade below is only the fallback
-    if (eu) return `<div class="video-player"><iframe src="${esc(eu)}" title="${esc(v.title)}" width="640" height="360" loading="lazy" allowfullscreen allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe></div>`;
+    if (eu) return `<div class="video-player"><iframe src="${esc(eu.replace(cfg.origin, ''))}" title="${esc(v.title)}" width="640" height="360" loading="lazy" allowfullscreen allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe></div>`;
     if (v.embed) return `<div class="video-player"><iframe src="${esc(v.embed)}" title="${esc(v.title)}" loading="lazy" allowfullscreen allow="fullscreen; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe></div>`;
     if (v.videoUrl) return `<div class="video-player"><video controls preload="none" playsinline poster="${poster}" src="${esc(v.videoUrl)}"></video></div>`;
     if (v.awe && ctx.playerEnabled) return `<div class="video-player" id="vp" data-id="${esc(v.id)}"><img src="${poster}" alt="${esc(v.alt || v.title)}" width="640" height="360" onerror="${ph}"><button class="play-btn" type="button" aria-label="Play video">${ICON.play}</button></div>`;
@@ -233,7 +233,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const embedLoc = v.embed || ctx.embedUrl(v);
     if (embedLoc && thumbs[0]) ctx.videoRich.push({ url: v.url, thumb: thumbs[0], title: v.title, desc: v.meta || v.desc || v.title, player: embedLoc, content: v.videoUrl || '', dur: v.dur || 0, date: v.dated ? v.date : (ctx.importDate || ''), tags: [...new Set([...(name ? [name] : []), ...v.tags.map((t) => t.name).filter((t) => !/^lang_|^landscape$|^girl$/i.test(t)), ...v.cats.map((c) => c.name)])].slice(0, 12), bans: v.bans || [] });
     const ld = [cr.ld, vo];
-    const scripts = v.awe && ctx.playerEnabled ? '<script src="/assets/player-cfg.js"></script>' : '';
+    const scripts = '';
     return layout({ path: v.url, title: withBrand(v.title), desc: v.meta || v.desc || `Watch "${v.title}"${name ? ' with ' + name : ''} - ${V.fmtDur(v.dur)} cam girl video on ${cfg.siteName}.${name ? ' Watch ' + name + ' live now.' : ''}`, body, cur: vsec === 'girls' ? 'home' : vsec, sec: vsec, catSlug: v.cat.slug, image: v.thumb, ogType: 'video.other', ld, scripts, cta: true });
   }
 

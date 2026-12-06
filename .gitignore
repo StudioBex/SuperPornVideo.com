@@ -10,3 +10,4 @@ node_modules/
 
 secrets/
 *.pem
+src/worker/config.gen.js

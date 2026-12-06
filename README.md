@@ -33,7 +33,9 @@ Ce citește (ambele site-uri au același motor PHP): `/videos.php?p=N` (carduri:
 
 **Link-uri**: toate link-urile de ieșire/embed se construiesc cu `psid=livejasminxxx` (`AWE_PSID` poate suprascrie). `scripts/verify.js` pică dacă găsește alt psid sau vreun link ImLive.
 
-**Player**: embed AWE (`atwmcd.com/embed/tbplyr/?...contentHash=<ID>`) încărcat în browser la apăsarea Play. URL-ul conține `accessKey`-ul video (public prin natura embed-ului) și se scrie într-un singur fișier `assets/player-cfg.js`, nu în fiecare pagină. Setează `AWE_VIDEO_KEY` la **Build variables** ca playerul să funcționeze.
+**Player**: iframe spre pagina noastră `/video-player/<ID>/` (Worker `src/worker/index.js`), care construiește pe server URL-ul AWE (`atwmcd.com/embed/tbplyr/`). `accessKey`-ul nu apare în niciun HTML, JSON-LD, sitemap sau asset public; `build.js` îl scrie în modulul generat, ignorat de git, `src/worker/config.gen.js`, pe care wrangler îl pune în bundle-ul Worker-ului. Setează `AWE_VIDEO_KEY` la **Build variables**. `embedUrl` din VideoObject și `player_loc` din sitemap-video-rich.xml arată spre aceeași adresă.
+
+**Imagini AWE**: nicio adresă `galleryn*.vcmdiawe.com` nu mai apare în output. `write()` din `build.js` trece orice fișier text prin `src/imgproxy.js`, care o transformă în `/img/n<0-3>/<folder>/<hash>/<model>-live-cam-<L>x<H>.jpg` (Worker-ul o proxiază, cache 30 zile, content-type verificat). Worker-ul rulează doar pentru `/img/*` și `/video-player/*` (`assets.run_worker_first`), restul vine direct din fișierele statice (fără cereri Worker, fără fișiere noi).
 
 **Țări**: videoclipurile care nu sunt disponibile într-o țară (scanare cu IP-uri RO, RU, CO, UA, BY, KZ, PH, MD) primesc `data-ban` și sunt ascunse acolo (ca modelele live).
 
