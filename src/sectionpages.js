@@ -95,7 +95,7 @@ module.exports = function makeSectionPages(ctx, H) {
     const lbl = L.k === '#' ? '0-9' : L.k;
     const title = `${S.crumb} Starting With ${lbl}${page > 1 ? ' - Page ' + page : ''} | ${cfg.siteName}`;
     const desc = `${num(L.n)} ${C.who} whose name starts with ${L.k === '#' ? 'a number or symbol' : L.k}${page > 1 ? ' (page ' + page + ' of ' + pages + ')' : ''}: open a profile for photos, bio and the live room.`;
-    return layout({ path: url(page), title, desc, body: `${cr.html}<h1>${esc(S.crumb)}: ${esc(lbl)}</h1><div class="az">${letterChips(k, L.k)}</div><div class="cols">${items}</div>${pager(url, page, pages)}`, cur: k, sec: k, ld: [cr.ld] });
+    return layout({ path: url(page), title, desc, body: `${cr.html}<h1>${esc(S.crumb)}: ${esc(lbl)}</h1><div class="az">${letterChips(k, L.k)}</div><div class="cols">${items}</div>${pager(url, page, pages)}`, cur: k, sec: k, ld: [cr.ld], noindex: true });   // A-Z name lists: plain links, no images -> thin; noindex,follow keeps link equity flowing to the profiles
   }
 
   // tag hub of a non-girl section

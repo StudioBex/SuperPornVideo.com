@@ -32,6 +32,7 @@ const SENSITIVE = /teen|young|school|step ?(sis|mom|dad|bro|son|daughter)|babysi
 let thinPages = 0;
 const written = [];
 const videoRich = [];                     // entries of sitemap-video-rich.xml (Google video sitemap), filled by the renderer
+const outOfSitemap = new Set();            // urlPaths that must stay out of the sitemaps: sort variants (canonical -> parent), noindex pages (thin tags, A-Z lists)
 const sitemapImages = new Map();          // urlPath -> [{loc,title}] filled by the renderer, written as <image:image> in the sitemaps                       // sitemap: [urlPath, lastmod|null, changefreq, priority]
 let fileCount = 0;
 
@@ -372,7 +373,9 @@ fs.rmSync(OUT, { recursive: true, force: true });
         if (o.skipFirst && sort === 'latest' && p === 1) continue;
         const list = full.slice((p - 1) * ps, p * ps);
         const h1 = o.h1(sort);
-        page(R.archiveUrl(o.base, sort, p), R.archive({ ...o, intro: o.introFor && sort === 'latest' ? o.introFor(p) : (o.introFor && p === 1 ? o.introFor(1) : ''), h1, sort, page: p, pages: maxP, list, tabs: o.tabs, after: (sort === 'latest' && p === 1) ? o.after : '' }), sort === 'latest' && p === 1 ? '0.8' : '0.4', 'daily', lastmodOf(list));
+        const aurl = R.archiveUrl(o.base, sort, p);
+        if (sort !== 'latest' || o.noindex) outOfSitemap.add(aurl);   // sort variants (/longest/, /hd/) canonicalise to the parent; noindex archives are never submitted
+        page(aurl, R.archive({ ...o, intro: o.introFor && sort === 'latest' ? o.introFor(p) : (o.introFor && p === 1 ? o.introFor(1) : ''), h1, sort, page: p, pages: maxP, list, tabs: o.tabs, after: (sort === 'latest' && p === 1) ? o.after : '' }), sort === 'latest' && p === 1 ? '0.8' : '0.4', 'daily', lastmodOf(list));
       }
     }
   }
@@ -431,7 +434,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
     page(`/${sc.slug}/`, R.hubPage(sc.key), '0.8', 'daily');
     for (const L of secData[sc.key].letters) {
       const pages = pagesOf(L.n, LPAGE);
-      for (let n = 1; n <= pages; n++) page(letterUrl(sc.key, L.k, n), R.lettersPage(sc.key, L, L.list.slice((n - 1) * LPAGE, n * LPAGE), n, pages), '0.4', 'weekly');
+      for (let n = 1; n <= pages; n++) { outOfSitemap.add(letterUrl(sc.key, L.k, n)); page(letterUrl(sc.key, L.k, n), R.lettersPage(sc.key, L, L.list.slice((n - 1) * LPAGE, n * LPAGE), n, pages), '0.4', 'weekly'); }
     }
     for (const t of secData[sc.key].tags) {                                  // tag hubs of the non-girl sections: /<section>/tag/<tag>/
       const pages = pagesOf(t.models.length, 48);
@@ -472,7 +475,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
   const secPrefixes = Sec.SECTIONS.map((x) => `/${x.slug}/`);
   const isModelUrl = (u) => secPrefixes.some((pf) => u.startsWith(pf) && u !== pf && !/^\/[^/]+\/(az|tag)\//.test(u));
   // paginated archive pages (/page/N/, N>=2) stay crawlable through the pager links but are not submitted in the sitemaps
-  const inSitemap = (e) => !/\/page\/\d+\/$/.test(e[0]);
+  const inSitemap = (e) => !/\/page\/\d+\/$/.test(e[0]) && !outOfSitemap.has(e[0]);
   for (const e of written.filter(inSitemap)) (isModelUrl(e[0]) ? groups.models : sitemapImages.has(e[0]) ? groups.videos : groups.pages).push(e);
   const smIndex = [];
   for (const [kind, list] of Object.entries(groups)) {
@@ -487,7 +490,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
   const xt = (t, n) => esc(String(t || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n));
   for (let i = 0, n = 1; i < videoRich.length; i += 20000, n++) {
     const chunk = videoRich.slice(i, i + 20000), name = `sitemap-video-rich${videoRich.length > 20000 ? '-' + n : ''}.xml`;
-    write(name, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n` + chunk.map((e) => `<url><loc>${esc(cfg.origin + e.url)}</loc><video:video><video:thumbnail_loc>${esc(e.thumb)}</video:thumbnail_loc><video:title>${xt(e.title, 100)}</video:title><video:description>${xt(e.desc, 2000)}</video:description>${e.content ? `<video:content_loc>${esc(e.content)}</video:content_loc>` : ''}<video:player_loc>${esc(e.player)}</video:player_loc>${e.dur >= 1 && e.dur <= 28800 ? `<video:duration>${Math.round(e.dur)}</video:duration>` : ''}${e.date ? `<video:publication_date>${esc(e.date)}</video:publication_date>` : ''}<video:family_friendly>no</video:family_friendly>${e.bans.length ? `<video:restriction relationship="deny">${esc(e.bans.join(' '))}</video:restriction>` : ''}<video:requires_subscription>no</video:requires_subscription><video:live>no</video:live>${e.tags.map((t) => `<video:tag>${xt(t, 60)}</video:tag>`).join('')}</video:video></url>`).join('\n') + `\n</urlset>\n`);
+    write(name, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n` + chunk.map((e) => `<url><loc>${esc(cfg.origin + e.url)}</loc>${e.dated ? `<lastmod>${esc(String(e.date).slice(0, 10))}</lastmod>` : ''}<video:video><video:thumbnail_loc>${esc(e.thumb)}</video:thumbnail_loc><video:title>${xt(e.title, 100)}</video:title><video:description>${xt(e.desc, 2000)}</video:description>${e.content ? `<video:content_loc>${esc(e.content)}</video:content_loc>` : ''}<video:player_loc>${esc(e.player)}</video:player_loc>${e.dur >= 1 && e.dur <= 28800 ? `<video:duration>${Math.round(e.dur)}</video:duration>` : ''}${e.date ? `<video:publication_date>${esc(e.date)}</video:publication_date>` : ''}<video:family_friendly>no</video:family_friendly>${e.bans.length ? `<video:restriction relationship="deny">${esc(e.bans.join(' '))}</video:restriction>` : ''}<video:requires_subscription>no</video:requires_subscription><video:live>no</video:live>${e.tags.map((t) => `<video:tag>${xt(t, 60)}</video:tag>`).join('')}</video:video></url>`).join('\n') + `\n</urlset>\n`);
     smIndex.push([name, todayIso]);
   }
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` + smIndex.map(([f, lm]) => `<sitemap><loc>${esc(cfg.origin + '/' + f)}</loc><lastmod>${lm}</lastmod></sitemap>`).join('\n') + `\n</sitemapindex>\n`);

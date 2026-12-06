@@ -110,7 +110,7 @@ module.exports = function makeRenderer(ctx) {
 
   // ---------- layout ----------
   function layout(o) {
-    const canonical = abs(o.path);
+    const canonical = abs(o.canonicalPath || o.path);
     const title = o.title;
     const img = o.image && /^https?:/.test(o.image) ? o.image : '';
     const robots = flags.noindex || o.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">';
@@ -177,7 +177,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     const prev = o.page > 1 ? `<link rel="prev" href="${abs(url(o.page - 1))}">` : '';
     const next = o.page < o.pages ? `<link rel="next" href="${abs(url(o.page + 1))}">` : '';
     const body = `${cr.html}${o.top || ''}<h1 class="${o.h1c || 't'}">${esc(o.h1)}</h1>${o.intro ? `<p class="lead">${o.kw ? emph(esc(o.intro), o.kw) : esc(o.intro)}</p>` : ''}${o.tabs ? filterTabs(o.base, o.sort, sorts) : ''}${videoGrid(o.list)}${pager(url, o.page, o.pages)}${o.after || ''}`;
-    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld, collectionLd({ name: o.h1, url: abs(url(o.page)), desc: o.desc, abs, dateModified: ctx.siteDate, items: o.list.map((v) => ({ url: v.url, name: v.title })) })], prevNext: prev + next, noindex: !!(o.noindex || (o.sort !== 'latest' && false)) });
+    return layout({ path: url(o.page), title, desc: o.desc, body, cur: o.cur, catSlug: o.catSlug, image: o.list[0] && o.list[0].thumb, ld: [cr.ld, collectionLd({ name: o.h1, url: abs(url(o.page)), desc: o.desc, abs, dateModified: ctx.siteDate, items: o.list.map((v) => ({ url: v.url, name: v.title })) })], prevNext: prev + next, canonicalPath: o.sort !== 'latest' ? o.base : undefined, noindex: !!o.noindex });
   }
 
   function home(pageList, sort, page, pages, liveStrip, featured) {
@@ -231,7 +231,7 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     for (const k of Object.keys(vo)) if (vo[k] === undefined || (Array.isArray(vo[k]) && !vo[k].length)) delete vo[k];
     ctx.sitemapImages.set(v.url, [{ loc: thumbs[0], title: v.title }].filter((x) => x.loc));
     const embedLoc = v.embed || ctx.embedUrl(v);
-    if (embedLoc && thumbs[0]) ctx.videoRich.push({ url: v.url, thumb: thumbs[0], title: v.title, desc: v.meta || v.desc || v.title, player: embedLoc, content: v.videoUrl || '', dur: v.dur || 0, date: v.dated ? v.date : (ctx.importDate || ''), tags: [...new Set([...(name ? [name] : []), ...v.tags.map((t) => t.name).filter((t) => !/^lang_|^landscape$|^girl$/i.test(t)), ...v.cats.map((c) => c.name)])].slice(0, 12), bans: v.bans || [] });
+    if (embedLoc && thumbs[0]) ctx.videoRich.push({ url: v.url, thumb: thumbs[0], title: v.title, desc: v.meta || v.desc || v.title, player: embedLoc, content: v.videoUrl || '', dur: v.dur || 0, date: v.dated ? v.date : (ctx.importDate || ''), dated: !!v.dated, tags: [...new Set([...(name ? [name] : []), ...v.tags.map((t) => t.name).filter((t) => !/^lang_|^landscape$|^girl$/i.test(t)), ...v.cats.map((c) => c.name)])].slice(0, 12), bans: v.bans || [] });
     const ld = [cr.ld, vo];
     const scripts = '';
     return layout({ path: v.url, title: withBrand(v.title), desc: v.meta || v.desc || `Watch "${v.title}"${name ? ' with ' + name : ''} - ${V.fmtDur(v.dur)} cam girl video on ${cfg.siteName}.${name ? ' Watch ' + name + ' live now.' : ''}`, body, cur: vsec === 'girls' ? 'home' : vsec, sec: vsec, catSlug: v.cat.slug, image: v.thumb, ogType: 'video.other', ld, scripts, cta: true });
