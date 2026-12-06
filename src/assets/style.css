@@ -224,7 +224,7 @@ body.menu-open{overflow:hidden}
 .catgrid .post-thumbnail:after{height:100%;background:linear-gradient(transparent 30%,rgba(0,0,0,.8))}
 .catgrid .cn{position:absolute;left:12px;bottom:10px;right:12px;z-index:2;color:#fff;font-weight:800;font-size:16px;text-shadow:0 1px 4px #000}
 .catgrid .cn small{display:block;font-weight:600;font-size:12px;opacity:.9}
-.legal{max-width:780px}.legal p{margin:0 0 14px;color:#dcdce8}
+.legal{max-width:780px}.legal p{margin:0 0 14px;color:#dcdce8}.legal h2{font-size:1.1rem;margin:22px 0 8px}.legal ul{margin:0 0 14px;padding-left:22px}.legal li{margin:0 0 8px}.legal a{text-decoration:underline}
 
 /* popular tags + footer */
 .pop-tags{max-width:1400px;margin:0 auto;padding:6px 14px 26px}

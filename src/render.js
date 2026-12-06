@@ -32,7 +32,7 @@ module.exports = function makeRenderer(ctx) {
   const { cfg, data, people, live, flags } = ctx;
   const MS = makeModelSeo(ctx, { countryName });
   const abs = (p) => cfg.origin + p;
-  const ORG_LD = () => ({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs('/') + '#organization', name: cfg.siteName, url: abs('/'), logo: { '@type': 'ImageObject', url: abs('/assets/icon-512.png'), width: 512, height: 512 }, email: cfg.contactEmail, description: `${cfg.siteName} is a free cam girl tube with recorded webcam shows and links to the same models' live rooms on LiveJasmin.` });
+  const ORG_LD = () => ({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs('/') + '#organization', name: cfg.siteName, url: abs('/'), logo: { '@type': 'ImageObject', url: abs('/assets/icon-512.png'), width: 512, height: 512 }, description: `${cfg.siteName} is a free cam girl tube with recorded webcam shows and links to the same models' live rooms on LiveJasmin.` });
   const ph = "this.onerror=null;this.src='/assets/ph.svg'";
   // cards with srcset: if the chosen candidate fails, drop srcset and fall back to the small thumb, then to the placeholder
   const phs = "var i=this;if(i.srcset){i.removeAttribute('srcset');i.onerror=function(){i.onerror=null;i.src='/assets/ph.svg'};i.src=i.getAttribute('data-f')}else{i.onerror=null;i.src='/assets/ph.svg'}";
@@ -342,8 +342,8 @@ ${o.scripts || ''}<script src="/assets/app.js?v=${ctx.assetVer}" defer></script>
     return layout({ path: '/search/', title: `Search | ${cfg.siteName}`, desc: 'Search videos and cam girls.', body, noindex: true });
   }
   function legal(slug) {
-    const L = legalTexts(cfg.siteName, cfg.contactEmail)[slug];
-    return layout({ path: `/${slug}/`, title: `${L.title} | ${cfg.siteName}`, desc: `${L.title} for ${cfg.siteName}: how we handle adult content, records, privacy and removal requests.`, body: `<div class="legal"><h1>${esc(L.title)}</h1>${L.body.map((p) => `<p>${esc(p)}</p>`).join('')}</div>` });
+    const L = legalTexts(cfg.siteName, cfg.domain)[slug];
+    return layout({ path: `/${slug}/`, title: `${L.title} | ${cfg.siteName}`, desc: L.desc, body: `<div class="legal"><h1>${esc(L.title)}</h1>${L.body.join('')}</div>` });
   }
   function notFound() {
     return layout({ path: '/404/', title: `Page not found | ${cfg.siteName}`, desc: 'Page not found', body: `<h1>Page not found</h1><p>The page you are looking for does not exist. <a href="/">Back to the home page</a>.</p>`, noindex: true });
